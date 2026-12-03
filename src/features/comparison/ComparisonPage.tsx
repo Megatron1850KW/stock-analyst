@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, CircleAlert, CircleCheck, CircleMinus, Layers, Plus, ShoppingCart, Sparkles, WalletCards } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowDownRight, ArrowUpRight, CircleAlert, CircleCheck, CircleMinus, Layers, Plus, ShoppingCart, Sparkles, WalletCards } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { AnimatedLogo } from "@/app/AnimatedLogo";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Tooltip } from "@/components/ui/tooltip";
 import { listLatestAnalyses } from "@/db/ai-repo";
-import { listWatchlist } from "@/db/repo";
+import { getFxRates, listWatchlist } from "@/db/repo";
 import { VALUATION_CONFIG } from "@/domain/scoring/config";
 import { parseStored } from "@/features/ai/equity-analysis";
 import { loadPeerGroup } from "@/features/peers/load";
@@ -30,7 +30,7 @@ import { PortfolioSummary, VisionBoard } from "@/features/portfolio/PortfolioPag
 import { usePortfolio } from "@/features/portfolio/queries";
 import { NextBuyPanel } from "@/features/portfolio/NextBuyPanel";
 import { appDb } from "@/platform/database";
-import { comparisonRow, highlights, sortRows, SORT_LABELS, type ComparisonRow, type Highlight, type SortKey } from "./rows";
+import { comparisonRow, highlights, withNetCashInEur, sortRows, SORT_LABELS, type ComparisonRow, type Highlight, type SortKey } from "./rows";
 
 export const comparisonKey = ["comparison"] as const;
 
@@ -39,7 +39,7 @@ function useComparison() {
     queryKey: comparisonKey,
     queryFn: async () => {
       const db = await appDb();
-      const [all, analyses] = await Promise.all([listWatchlist(db), listLatestAnalyses(db)]);
+      const [all, analyses, rates] = await Promise.all([listWatchlist(db), listLatestAnalyses(db), getFxRates(db)]);
       const list = all.filter((w) => w.kind === "stock");
       const ai = new Map(analyses.map((r) => [r.security_id, { stored: parseStored(r), createdAt: r.created_at }]));
       const rows = await Promise.all(
@@ -55,7 +55,7 @@ function useComparison() {
           });
         }),
       );
-      return rows.filter((r): r is ComparisonRow => !!r);
+      return withNetCashInEur(rows.filter((r): r is ComparisonRow => !!r), rates);
     },
   });
 }
@@ -338,30 +338,55 @@ function Tabs({ tab, onChange, counts }: { tab: Tab; onChange: (t: Tab) => void;
   );
 }
 
-function ComparisonTable({ rows }: { rows: ComparisonRow[] }) {
+/** Columnas que se pueden ordenar pulsando su cabecera (mismo orden que el selector). */
+const COLUMN_SORT: { label: string; key: SortKey | null }[] = [
+  { label: "¿Oportunidad o trampa?", key: null },
+  { label: "¿Cara o barata?", key: "cheapest" },
+  { label: "¿Buen negocio?", key: "quality" },
+  { label: "Margen neto", key: "margin" },
+  { label: "¿Genera caja?", key: "cash" },
+  { label: "Caja neta", key: "netCash" },
+  { label: "¿Tiene mucha deuda?", key: "debt" },
+  { label: "¿Crece? (ventas)", key: "growth" },
+  { label: "Analista", key: null },
+];
+
+/* Buffett y Valor quedan fijas a la izquierda al desplazar la tabla en horizontal */
+const BUFFETT_W = "w-[72px] min-w-[72px] max-w-[72px]";
+const STICKY = "sticky z-10 bg-surface-raised group-hover:bg-surface";
+
+function ComparisonTable({ rows, sort, onSort }: { rows: ComparisonRow[]; sort: SortKey; onSort: (k: SortKey) => void }) {
   const navigate = useNavigate();
   const head = "px-3 py-2 text-left text-[11.5px] font-medium text-muted";
   return (
-    <div className="overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface-raised shadow-card">
+    <div className="scrollbar-visible overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface-raised shadow-card">
       <table className="w-full min-w-[1180px] border-collapse">
         <caption className="sr-only">Comparativa de fundamentales de las acciones que sigues</caption>
         <thead>
-          <tr className="border-b border-border">
-            <th scope="col" className={cn(head, "w-0 pr-0 pl-5")}>
+          <tr className="group border-b border-border">
+            <th scope="col" className={cn(head, STICKY, BUFFETT_W, "left-0 pr-0 pl-5")}>
               <Tooltip content={`${BUFFETT_TITLE.watchlist}. Pasa el ratón por la «B» para ver por qué; los criterios, en «Estrellas».`}>
                 <span tabIndex={0} className="cursor-help">Buffett</span>
               </Tooltip>
             </th>
-            <th scope="col" className={head}>Valor</th>
-            <th scope="col" className={head}>¿Oportunidad o trampa?</th>
-            <th scope="col" className={head}>¿Cara o barata?</th>
-            <th scope="col" className={head}>¿Buen negocio?</th>
-            <th scope="col" className={head}>Margen neto</th>
-            <th scope="col" className={head}>¿Genera caja?</th>
-            <th scope="col" className={head}>Caja neta</th>
-            <th scope="col" className={head}>¿Tiene mucha deuda?</th>
-            <th scope="col" className={head}>¿Crece? (ventas)</th>
-            <th scope="col" className={head}>Analista</th>
+            <th scope="col" className={cn(head, STICKY, "left-[72px] shadow-[6px_0_8px_-6px_rgba(0,0,0,0.18)]")}>Valor</th>
+            {COLUMN_SORT.map((c) => (
+              <th key={c.label} scope="col" className={head} aria-sort={c.key && c.key === sort ? "descending" : undefined}>
+                {c.key ? (
+                  <button
+                    type="button"
+                    onClick={() => onSort(c.key!)}
+                    title={`Ordenar: ${SORT_LABELS[c.key]}`}
+                    className={cn("inline-flex items-center gap-1 rounded text-left outline-none hover:text-text focus-visible:ring-2 focus-visible:ring-accent", c.key === sort && "font-semibold text-text")}
+                  >
+                    {c.label}
+                    {c.key === sort && <ArrowDown className="size-3 shrink-0" aria-hidden />}
+                  </button>
+                ) : (
+                  c.label
+                )}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -369,12 +394,12 @@ function ComparisonTable({ rows }: { rows: ComparisonRow[] }) {
             <tr
               key={r.id}
               onClick={() => navigate(`/watchlist/${r.id}`)}
-              className="cursor-pointer border-b border-border align-middle transition-colors duration-150 last:border-0 hover:bg-surface/60"
+              className="group cursor-pointer border-b border-border align-middle transition-colors duration-150 last:border-0 hover:bg-surface/60"
             >
-              <td className="py-3 pr-0 pl-5 text-center">
+              <td className={cn(STICKY, BUFFETT_W, "left-0 py-3 pr-0 pl-5 text-center")}>
                 <BuffettMark id={r.id} which="watchlist" />
               </td>
-              <th scope="row" className="py-3.5 pr-3 pl-3 text-left font-normal">
+              <th scope="row" className={cn(STICKY, "left-[72px] py-3.5 pr-3 pl-3 text-left font-normal shadow-[6px_0_8px_-6px_rgba(0,0,0,0.18)]")}>
                 <Link to={`/watchlist/${r.id}`} onClick={(e) => e.stopPropagation()} className="font-serif text-[17px] font-semibold tracking-tight hover:underline">
                   {r.ticker}
                 </Link>
@@ -458,16 +483,16 @@ export function ComparisonPage() {
               )}
               <div className="mb-3 flex items-center justify-between gap-4">
                 <p className="text-[12.5px] text-muted">
-                  Cálculos propios con los informes oficiales; la columna «Analista» es <span className="font-medium text-accent-text">Análisis IA</span>. Pulsa una fila para ver la ficha.
+                  Cálculos propios con los informes oficiales; la columna «Analista» es <span className="font-medium text-accent-text">Análisis IA</span>. Pulsa una fila para ver la ficha o una cabecera para ordenar.
                 </p>
-                <label className="flex items-center gap-2 text-[12.5px] text-muted">
+                <label className="flex shrink-0 items-center gap-2 text-[12.5px] whitespace-nowrap text-muted">
                   Ordenar por
                   <Select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="h-8 w-auto text-[13px]">
                     {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => <option key={k} value={k}>{SORT_LABELS[k]}</option>)}
                   </Select>
                 </label>
               </div>
-              <ComparisonTable rows={sorted} />
+              <ComparisonTable rows={sorted} sort={sort} onSort={setSort} />
               <p className="mt-3 text-[11.5px] text-muted">
                 «¿Cara o barata?»: el punto marca el precio frente a la media de sus múltiplos de 5 y 10 años (centro); la franja ámbar es el rango «Justa» (±15 %). {DISCLAIMER}
               </p>

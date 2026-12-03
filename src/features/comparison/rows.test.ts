@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { highlights, netCashOf, sortRows, type ComparisonRow } from "./rows";
+import { highlights, netCashOf, sortRows, withNetCashInEur, type ComparisonRow } from "./rows";
 import type { Fundamentals, Metric } from "@/domain/fundamentals/metrics";
 
 // Filas FICTICIAS
@@ -57,5 +57,30 @@ describe("caja neta (datos FICTICIOS)", () => {
   it("sin deuda publicada cuenta como 0; sin caja no hay dato", () => {
     expect(netCashOf(f(250, null))).toMatchObject({ value: 250, debt: 0, debtMissing: true });
     expect(netCashOf(f(null, 400))).toBeNull();
+  });
+});
+
+describe("ordenar por caja neta (datos FICTICIOS)", () => {
+  const nc = (value: number, currency: string) => ({ value, cash: 0, debt: 0, currency, debtMissing: false });
+  const base = rows[0]!;
+  const list: ComparisonRow[] = [
+    { ...base, id: 1, ticker: "USD1", netCash: nc(1_000, "USD") },
+    { ...base, id: 2, ticker: "EUR1", netCash: nc(1_000, "EUR") },
+    { ...base, id: 3, ticker: "DEUD", netCash: nc(-500, "EUR") },
+    { ...base, id: 4, ticker: "SIND", netCash: null },
+    { ...base, id: 5, ticker: "JPY1", netCash: nc(1_000_000, "JPY") },
+  ];
+  // 1 € = 1,25 $ (tipo antiguo y uno reciente); no hay tipo del yen
+  const rates = [
+    { date: "2026-01-02", quote: "USD", rate: 1.0 },
+    { date: "2026-11-02", quote: "USD", rate: 1.25 },
+  ];
+
+  it("pasa a euros con el último tipo guardado y ordena de más caja a más deuda", () => {
+    const eur = withNetCashInEur(list, rates);
+    expect(eur.find((r) => r.ticker === "USD1")!.netCash!.eur).toBeCloseTo(800);
+    expect(eur.find((r) => r.ticker === "EUR1")!.netCash!.eur).toBe(1_000);
+    expect(eur.find((r) => r.ticker === "JPY1")!.netCash!.eur).toBeNull();
+    expect(sortRows(eur, "netCash").map((r) => r.ticker)).toEqual(["EUR1", "USD1", "DEUD", "JPY1", "SIND"]);
   });
 });
