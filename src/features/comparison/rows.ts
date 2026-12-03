@@ -1,5 +1,6 @@
 import { sectorFromSic } from "@/domain/portfolio/sector";
 import { isFinancial } from "@/domain/scoring/financial";
+import type { Fundamentals } from "@/domain/fundamentals/metrics";
 import type { DebtLevel } from "@/domain/scoring/debt-level";
 import type { Outcome } from "@/domain/scoring/peer-verdict";
 import type { Verdict } from "@/domain/scoring/valuation-score";
@@ -28,6 +29,11 @@ export interface ComparisonRow {
     /** Deuda neta ÷ caja libre (negativo = caja neta); null sin caja libre positiva. Sirve para ordenar. */
     ratio: number | null;
   };
+  /**
+   * Caja neta = caja e inversiones a corto − deuda financiera total, del último
+   * balance publicado (positivo = caja neta; negativo = deuda neta). Moneda de sus cuentas.
+   */
+  netCash: { value: number; cash: number; debt: number; currency: string; debtMissing: boolean } | null;
   growth: { value: number | null; basis: "quarter" | "ytd" | "year"; period: string };
   operatingMargin: number | null;
   /** Beneficio bruto ÷ ventas (últimos 12 meses o último año). */
@@ -77,6 +83,7 @@ export function comparisonRow(
     valuation: { verdict: a.valuation?.verdict ?? null, score: a.valuation?.score ?? null, deviation: a.valuation?.deviation ?? null },
     fcfYield: a.multiples?.fcfYield.value ?? null,
     debt: { level: a.debt, years: netDebt !== null && netDebt > 0 ? a.current.debtYears.value : null, netCash: netDebt !== null && netDebt <= 0, ratio: netDebt !== null && fcf !== null && fcf > 0 ? netDebt / fcf : null },
+    netCash: netCashOf(a.current),
     growth: { value: a.growth.revenue.value, basis: a.growth.basis, period: a.growth.period },
     operatingMargin: a.current.operatingMargin.value,
     grossMargin: a.current.grossMargin.value,
@@ -86,6 +93,20 @@ export function comparisonRow(
     ai: ai?.stored ? { postura: ai.stored.analysis.veredicto.postura, date: ai.createdAt } : null,
     quality: a.quality.score,
     verdict: peers,
+  };
+}
+
+/** Caja neta con lo que ya calcula la ficha (es la deuda neta con el signo cambiado). */
+export function netCashOf(c: Fundamentals): ComparisonRow["netCash"] {
+  const nd = c.netDebt.value;
+  const cash = c.cash.value;
+  if (nd === null || cash === null) return null;
+  return {
+    value: -nd,
+    cash,
+    debt: c.grossDebt.value ?? 0,
+    currency: c.cash.inputs[0]?.unit ?? c.revenue?.unit ?? "USD",
+    debtMissing: c.grossDebt.value === null,
   };
 }
 

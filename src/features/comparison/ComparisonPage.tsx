@@ -20,7 +20,8 @@ import { qualityTone, qualityWord } from "@/features/watchlist/ficha/Quality";
 import { loadSecurityDetail } from "@/features/watchlist/load";
 import { VerdictBadge, yearsText } from "@/features/watchlist/ficha/Indicators";
 import { signedPercent } from "@/features/watchlist/ficha/format";
-import { formatCurrency, formatNumber, formatPercent, SIN_DATO } from "@/lib/format";
+import { formatCurrency, formatMillions, formatNumber, formatPercent, SIN_DATO } from "@/lib/format";
+import { BUFFETT_TITLE, BuffettMark } from "@/features/stars/BuffettMark";
 import { cn } from "@/lib/cn";
 import { fundLineOf, FundsTable, type FundLine } from "@/features/portfolio/FundsTable";
 import { useWatchlist, useWatchlistFunds } from "@/features/watchlist/queries";
@@ -116,6 +117,35 @@ function CashCell({ r }: { r: ComparisonRow }) {
         <div className={cn("h-full rounded-full", v > 0 ? "bg-[var(--chart-1)]" : "bg-negative")} style={{ width: `${v > 0 ? width * 100 : 100}%` }} />
       </div>
     </div>
+  );
+}
+
+/** «12,3 mil M$» para miles de millones; «850 M$» por debajo. */
+function compactMoney(v: number, currency: string): string {
+  if (Math.abs(v) < 1e9) return formatMillions(v, currency);
+  const symbol = currency === "USD" ? "$" : currency === "EUR" ? "€" : ` ${currency}`;
+  return `${formatNumber(v / 1e9, 1)} mil M${symbol}`;
+}
+
+function NetCashCell({ r }: { r: ComparisonRow }) {
+  if (r.financial) return <NotApplicable why="En un banco la caja son los depósitos de sus clientes y la deuda, su materia prima: restar una de otra no dice nada de su solidez." />;
+  const n = r.netCash;
+  if (!n) return <span className="text-[12px] text-muted">{SIN_DATO}</span>;
+  const positive = n.value >= 0;
+  const why =
+    `Caja e inversiones a corto (${compactMoney(n.cash, n.currency)}) − deuda financiera total (${compactMoney(n.debt, n.currency)}${n.debtMissing ? ", no publica deuda: cuenta como 0" : ""}), del último balance publicado. ` +
+    (positive
+      ? "Tiene más dinero que deudas: aguanta mejor una crisis y puede crecer o recomprar acciones sin pedir préstamos."
+      : "Su deuda supera a su liquidez: si la pagara hoy entera, le faltaría esta cantidad.");
+  return (
+    <Tooltip content={why}>
+      <div tabIndex={0} className="w-[104px] cursor-help outline-none">
+        <p className={cn("text-[13px] font-semibold tabular", positive ? "text-positive-text" : "text-negative-text")}>
+          {positive ? "+" : "−"}{compactMoney(Math.abs(n.value), n.currency)}
+        </p>
+        <p className="mt-1 text-[11.5px] text-muted">{positive ? "Caja neta" : "Deuda neta"}</p>
+      </div>
+    </Tooltip>
   );
 }
 
@@ -313,16 +343,22 @@ function ComparisonTable({ rows }: { rows: ComparisonRow[] }) {
   const head = "px-3 py-2 text-left text-[11.5px] font-medium text-muted";
   return (
     <div className="overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface-raised shadow-card">
-      <table className="w-full min-w-[1010px] border-collapse">
+      <table className="w-full min-w-[1180px] border-collapse">
         <caption className="sr-only">Comparativa de fundamentales de las acciones que sigues</caption>
         <thead>
           <tr className="border-b border-border">
-            <th scope="col" className={cn(head, "pl-5")}>Valor</th>
+            <th scope="col" className={cn(head, "w-0 pr-0 pl-5")}>
+              <Tooltip content={`${BUFFETT_TITLE.watchlist}. Pasa el ratón por la «B» para ver por qué; los criterios, en «Estrellas».`}>
+                <span tabIndex={0} className="cursor-help">Buffett</span>
+              </Tooltip>
+            </th>
+            <th scope="col" className={head}>Valor</th>
             <th scope="col" className={head}>¿Oportunidad o trampa?</th>
             <th scope="col" className={head}>¿Cara o barata?</th>
             <th scope="col" className={head}>¿Buen negocio?</th>
             <th scope="col" className={head}>Margen neto</th>
             <th scope="col" className={head}>¿Genera caja?</th>
+            <th scope="col" className={head}>Caja neta</th>
             <th scope="col" className={head}>¿Tiene mucha deuda?</th>
             <th scope="col" className={head}>¿Crece? (ventas)</th>
             <th scope="col" className={head}>Analista</th>
@@ -335,7 +371,10 @@ function ComparisonTable({ rows }: { rows: ComparisonRow[] }) {
               onClick={() => navigate(`/watchlist/${r.id}`)}
               className="cursor-pointer border-b border-border align-middle transition-colors duration-150 last:border-0 hover:bg-surface/60"
             >
-              <th scope="row" className="py-3.5 pr-3 pl-5 text-left font-normal">
+              <td className="py-3 pr-0 pl-5 text-center">
+                <BuffettMark id={r.id} which="watchlist" />
+              </td>
+              <th scope="row" className="py-3.5 pr-3 pl-3 text-left font-normal">
                 <Link to={`/watchlist/${r.id}`} onClick={(e) => e.stopPropagation()} className="font-serif text-[17px] font-semibold tracking-tight hover:underline">
                   {r.ticker}
                 </Link>
@@ -347,6 +386,7 @@ function ComparisonTable({ rows }: { rows: ComparisonRow[] }) {
               <td className="px-2.5 py-3"><QualityCell r={r} /></td>
               <td className="px-2.5 py-3"><MarginCell r={r} /></td>
               <td className="px-2.5 py-3"><CashCell r={r} /></td>
+              <td className="px-2.5 py-3"><NetCashCell r={r} /></td>
               <td className="px-2.5 py-3"><DebtCell r={r} /></td>
               <td className="px-2.5 py-3"><GrowthCell r={r} /></td>
               <td className="px-2.5 py-3"><AiCell r={r} /></td>
@@ -373,7 +413,7 @@ export function ComparisonPage() {
   const tops = rows ? highlights(rows) : [];
 
   return (
-    <div className="mx-auto max-w-[1260px] px-8 pb-10">
+    <div className="mx-auto max-w-[1440px] px-8 pb-10">
       <header className="flex flex-wrap items-end justify-between gap-6 pt-2 pb-6">
         <div className="flex items-center gap-4">
           <AnimatedLogo className="size-[64px] drop-shadow-[0_6px_16px_rgba(181,96,63,0.25)]" />

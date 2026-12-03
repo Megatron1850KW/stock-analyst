@@ -170,28 +170,42 @@ export const STARS_CONFIG = {
 /**
  * Criterio Buffett «B»: las acciones que hoy compraría Warren Buffett según
  * los criterios que repite en sus cartas a los accionistas de Berkshire
- * Hathaway: beneficios constantes, alta rentabilidad sobre el capital con
- * poca deuda, ventaja duradera (márgenes altos), caja de verdad, sin diluir
- * al accionista y a un precio sensato. Hay que cumplirlos todos; un dato que
+ * Hathaway: ventaja duradera (foso), rentabilidad sobre el capital (ROE y
+ * ROIC) por encima del 15 % de forma constante, poca deuda, caja libre
+ * predecible y margen de seguridad en el precio. Además, beneficios todos los
+ * años y sin diluir al accionista. Hay que cumplirlos todos; un dato que
  * falta cuenta como no cumplido («lo que no entiendo, no lo compro»).
  */
 export const BUFFETT_CONFIG = {
   /** Años con beneficio positivo exigidos (los últimos, con un mínimo de 3 publicados). */
   profitYears: 5,
   minYears: 3,
-  /** Rentabilidad sobre el capital (beneficio ÷ patrimonio), media de los últimos 3 años. */
+  /** Años que se miran para que algo sea «constante» (ROE, ROIC, márgenes, caja libre): los últimos, con un mínimo de minYears. */
+  consistencyYears: 5,
+  /** Rentabilidad sobre el capital (beneficio ÷ patrimonio), exigida en cada uno de esos años. */
   minRoe: 0.15,
-  roeYears: 3,
-  /** Ventaja duradera: margen bruto mínimo; si no publica bruto, margen operativo mínimo. */
+  /** Rentabilidad sobre el capital invertido: beneficio operativo tras impuestos ÷ (patrimonio + deuda − caja), en cada año. */
+  minRoic: 0.15,
+  /** Impuesto que se aplica al beneficio operativo para el ROIC (tipo de referencia, igual para todas). */
+  roicTaxRate: 0.25,
+  /**
+   * Ventaja duradera (foso): la app no puede «ver» una marca o un efecto red,
+   * pero sí su huella en las cuentas: márgenes altos todos los años. Margen
+   * bruto mínimo; si no publica bruto, margen operativo mínimo.
+   */
   minGrossMargin: 0.4,
   minOperatingMargin: 0.2,
   /** Poca deuda: caja neta o deuda neta pagable en estos años con su caja libre. */
   maxDebtYears: 3,
-  /** Caja libre ÷ beneficio neto (media de varios años). */
+  /** Caja libre predecible: positiva todos los años y, en media, al menos este % del beneficio neto. */
   minCashConversion: 0.7,
   /** Aumento máximo de acciones al año. */
   maxDilution: 0.01,
-  /** Precio sensato: no «Cara» frente a su historia y rentabilidad del dueño (caja libre ÷ capitalización) mínima. */
+  /**
+   * Margen de seguridad: «Barata» frente a su propia historia (al menos un 15 %
+   * por debajo de lo que suele valer, el umbral de VALUATION_CONFIG.cheapBelow)
+   * y una rentabilidad del dueño (caja libre ÷ capitalización) mínima.
+   */
   minOwnerYield: 0.04,
 };
 
