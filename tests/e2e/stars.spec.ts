@@ -75,14 +75,26 @@ test("estrellas de la watchlist y de la cartera, con sus razones", async ({ page
   await expect(ranking).not.toContainText("Aún no tienes posiciones");
   await shot(page, "21-estrellas-con-cartera", true);
 
-  // Criterio Buffett «B»: los siete criterios de cada acción, en la watchlist y en la cartera
+  // Criterio Buffett «B»: los ocho criterios de cada acción, en la watchlist y en la cartera
   const bw = page.getByRole("region", { name: "Cómo se elige la siguiente compra según Buffett" });
   await expect(bw.getByRole("row")).toHaveCount(3);
-  await expect(bw.getByLabel(/^Rentabilidad sobre el capital: /).first()).toBeVisible();
+  await expect(bw.getByLabel(/^ROE alto y constante: /).first()).toBeVisible();
   const bp = page.getByRole("region", { name: "Cómo se elige la más barata de tu cartera según Buffett" });
   await expect(bp.getByRole("row")).toHaveCount(3);
   await page.getByRole("heading", { name: "Criterio Buffett" }).scrollIntoViewIfNeeded();
   await shot(page, "24-criterio-buffett");
+
+  // Portada: columna «Buffett» a la izquierda y «Caja neta» a la derecha de «¿Genera caja?»
+  await page.goto("/#/");
+  const comp = page.getByRole("table", { name: /Comparativa de fundamentales/ });
+  await expect(comp.getByRole("row", { name: /GOOG/ })).toBeVisible();
+  const heads = await comp.getByRole("columnheader").allTextContents();
+  expect(heads[0]).toBe("Buffett");
+  expect(heads.indexOf("Caja neta")).toBe(heads.indexOf("¿Genera caja?") + 1);
+  // MU y GOOG publican caja y deuda: cifra con signo y si es caja neta o deuda neta
+  await expect(comp.getByRole("row", { name: /MU/ })).toContainText(/[+−][\d.,]+ (mil )?M\$(Caja|Deuda) neta/);
+  await expect(comp.getByRole("row", { name: /GOOG/ })).toContainText(/(Caja|Deuda) neta/);
+  await shot(page, "35-caja-neta-buffett");
 
   await expect(page.getByText("Herramienta informativa, no constituye asesoramiento financiero.").first()).toBeVisible();
 });

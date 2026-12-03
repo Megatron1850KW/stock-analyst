@@ -3,19 +3,20 @@ import { Link } from "react-router";
 import { Tooltip } from "@/components/ui/tooltip";
 import type { BuffettCriterion, BuffettPick, BuffettRow } from "@/domain/scoring/buffett";
 import { buffettReasons } from "@/domain/scoring/buffett";
-import { BUFFETT_CONFIG } from "@/domain/scoring/config";
+import { BUFFETT_CONFIG, VALUATION_CONFIG } from "@/domain/scoring/config";
 import { cn } from "@/lib/cn";
 import { formatPercent, SIN_DATO } from "@/lib/format";
 import { BUFFETT_TITLE, BuffettGlyph } from "./BuffettMark";
 
 const COLUMNS: { id: BuffettCriterion["id"]; short: string }[] = [
-  { id: "consistency", short: "Beneficios" },
+  { id: "moat", short: "Foso" },
   { id: "roe", short: "ROE" },
-  { id: "moat", short: "Márgenes" },
+  { id: "roic", short: "ROIC" },
   { id: "debt", short: "Deuda" },
   { id: "cash", short: "Caja" },
+  { id: "consistency", short: "Beneficios" },
   { id: "dilution", short: "Acciones" },
-  { id: "price", short: "Precio" },
+  { id: "price", short: "Margen seg." },
 ];
 
 function BuffettCard({ which, data, subtitle }: { which: keyof typeof BUFFETT_TITLE; data: BuffettPick; subtitle: string }) {
@@ -111,10 +112,12 @@ function BuffettTable({ title, intro, data }: { title: string; intro: string; da
 
 const cfg = BUFFETT_CONFIG;
 const CRITERIA_TEXT =
-  `Los siete criterios, todos obligatorios: beneficios todos los años (los últimos ${cfg.profitYears}); ` +
-  `rentabilidad sobre el capital de al menos un ${formatPercent(cfg.minRoe, 0)}; margen bruto de al menos un ${formatPercent(cfg.minGrossMargin, 0)} (u operativo del ${formatPercent(cfg.minOperatingMargin, 0)} si no publica bruto), señal de una ventaja duradera; ` +
-  `caja neta o deuda pagable en ${cfg.maxDebtYears} años; convertir en caja libre al menos el ${formatPercent(cfg.minCashConversion, 0)} del beneficio; ` +
-  `no emitir más de un ${formatPercent(cfg.maxDilution, 0)} de acciones al año; y precio sensato: no «Cara» frente a su historia y al menos ${cfg.minOwnerYield * 100} € de caja libre al año por cada 100 € que pagas. ` +
+  `Los ocho criterios, todos obligatorios (lo «constante» se mira en cada uno de los últimos ${cfg.consistencyYears} años, con al menos ${cfg.minYears}): ` +
+  `ventaja duradera (foso): la app no puede ver una marca, unos costes de cambio, un efecto red o una escala, pero sí su huella en las cuentas: margen bruto de al menos un ${formatPercent(cfg.minGrossMargin, 0)} todos los años (u operativo del ${formatPercent(cfg.minOperatingMargin, 0)} si no publica bruto); ` +
+  `ROE (beneficio ÷ patrimonio) y ROIC (beneficio operativo tras un ${formatPercent(cfg.roicTaxRate, 0)} de impuestos ÷ patrimonio + deuda − caja) de al menos un ${formatPercent(cfg.minRoe, 0)} todos los años; ` +
+  `poca deuda: caja neta o deuda pagable en ${cfg.maxDebtYears} años; caja libre predecible: positiva todos los años y al menos el ${formatPercent(cfg.minCashConversion, 0)} del beneficio; ` +
+  `beneficios todos los años; no emitir más de un ${formatPercent(cfg.maxDilution, 0)} de acciones al año; ` +
+  `y margen de seguridad: «Barata» frente a su propia historia (al menos un ${formatPercent(-VALUATION_CONFIG.cheapBelow, 0)} por debajo de lo que suele valer, la estimación de valor de la app) y al menos ${cfg.minOwnerYield * 100} € de caja libre al año por cada 100 € que pagas. ` +
   "Si falta un dato, no se marca: Buffett no compra lo que no entiende.";
 
 /** Criterio Buffett «B», a continuación de las estrellas: complementa, no sustituye. */
@@ -126,7 +129,7 @@ export function BuffettSection({ data }: { data: { watchlist: BuffettPick; portf
           <BuffettGlyph className="size-6 text-[22px]" /> Criterio Buffett
         </h2>
         <p className="mt-1 max-w-[80ch] text-[13px] text-muted">
-          Complementa a las estrellas. Marca con una «B» las acciones que hoy compraría Warren Buffett según los criterios que repite en sus cartas a los accionistas: un negocio excelente, con poca deuda, a un precio sensato. Pueden ser una, varias o ninguna.
+          Complementa a las estrellas. Marca con una «B» las acciones que hoy compraría Warren Buffett según los criterios que repite en sus cartas a los accionistas: un negocio excelente con un foso que lo proteja, muy rentable, con poca deuda y caja predecible, comprado con margen de seguridad. Pueden ser una, varias o ninguna.
         </p>
       </header>
       <div className="grid gap-5 md:grid-cols-2">
@@ -140,7 +143,7 @@ export function BuffettSection({ data }: { data: { watchlist: BuffettPick; portf
       />
       <BuffettTable
         title="Cómo se elige la más barata de tu cartera según Buffett"
-        intro="Las mismas siete pruebas sobre tus acciones. De las que las cumplen, la más barata es la que más caja libre genera por cada 100 € que pagarías hoy (lo que Buffett llama «rentabilidad del dueño»). Los ETFs y ETCs no optan: no tienen estados financieros."
+        intro="Las mismas ocho pruebas sobre tus acciones. De las que las cumplen, la más barata es la que más caja libre genera por cada 100 € que pagarías hoy (lo que Buffett llama «rentabilidad del dueño»). Los ETFs y ETCs no optan: no tienen estados financieros."
         data={data.portfolio}
       />
     </section>

@@ -42,7 +42,20 @@ export function buffettInput(id: number, ticker: string, name: string, a: Analys
     id,
     ticker,
     name,
-    years: (a?.years ?? []).map((y) => ({ netIncome: y.netIncome?.value ?? null, equity: y.statement.values.equity?.value ?? null })),
+    years: (a?.years ?? []).map((y) => {
+      const equity = y.statement.values.equity?.value ?? null;
+      // Deuda sin publicar cuenta como 0 (como en la deuda neta); sin caja, no se resta (ROIC más prudente)
+      const investedCapital = equity === null ? null : equity + (y.grossDebt.value ?? 0) - (y.cash.value ?? 0);
+      return {
+        netIncome: y.netIncome?.value ?? null,
+        equity,
+        operatingIncome: y.operatingIncome?.value ?? null,
+        investedCapital,
+        grossMargin: y.grossMargin.value,
+        operatingMargin: y.operatingMargin.value,
+        freeCashFlow: y.freeCashFlow.value,
+      };
+    }),
     grossMargin: a?.current.grossMargin.value ?? null,
     operatingMargin: a?.current.operatingMargin.value ?? null,
     netCash: nd === null ? null : nd <= 0,
@@ -51,6 +64,7 @@ export function buffettInput(id: number, ticker: string, name: string, a: Analys
     dilution: part("dilution"),
     freeCashFlow: a?.current.freeCashFlow.value ?? null,
     verdict: a?.valuation?.verdict ?? null,
+    deviation: a?.valuation?.deviation ?? null,
     ownerYield: a?.multiples?.fcfYield.value ?? null,
     netMargin: a?.current.netMargin.value ?? null,
     financial: !!a && isFinancial(a.current, sector),
