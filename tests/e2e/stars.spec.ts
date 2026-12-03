@@ -96,5 +96,19 @@ test("estrellas de la watchlist y de la cartera, con sus razones", async ({ page
   await expect(comp.getByRole("row", { name: /GOOG/ })).toContainText(/(Caja|Deuda) neta/);
   await shot(page, "35-caja-neta-buffett");
 
+  // Ordenar por caja neta pulsando la cabecera (de más caja a más deuda)
+  await comp.getByRole("button", { name: "Caja neta" }).click();
+  await expect(page.getByLabel("Ordenar por")).toHaveValue("netCash");
+  await expect(comp.getByRole("columnheader", { name: /Caja neta/ })).toHaveAttribute("aria-sort", "descending");
+
+  // Ventana estrecha: la tabla se desplaza y el ticker sigue a la vista
+  await page.setViewportSize({ width: 1100, height: 900 });
+  const box = comp.locator("..");
+  await box.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+  await expect(comp.getByRole("rowheader", { name: /GOOG/ })).toBeInViewport();
+  await expect(comp.getByRole("columnheader", { name: "Analista" })).toBeInViewport();
+  await shot(page, "36-tabla-desplazada");
+  await page.setViewportSize({ width: 1440, height: 1100 });
+
   await expect(page.getByText("Herramienta informativa, no constituye asesoramiento financiero.").first()).toBeVisible();
 });

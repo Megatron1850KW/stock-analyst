@@ -77,3 +77,26 @@
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/*
+ * Barra de desplazamiento horizontal siempre visible (en macOS las barras se
+ * ocultan solas y no se nota que la tabla sigue a la derecha).
+ */
+@utility scrollbar-visible {
+  &::-webkit-scrollbar {
+    height: 12px;
+    width: 12px;
+  }
+  &::-webkit-scrollbar-track {
+    background: var(--surface);
+    border-radius: 999px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: var(--accent-soft);
+    border-radius: 999px;
+    border: 3px solid var(--surface);
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: var(--accent);
+  }
+}

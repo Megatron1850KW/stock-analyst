@@ -1,5 +1,6 @@
 import { sectorFromSic } from "@/domain/portfolio/sector";
 import { isFinancial } from "@/domain/scoring/financial";
+import { FxTable, majorUnit, type FxRate } from "@/domain/portfolio/fx";
 import type { Fundamentals } from "@/domain/fundamentals/metrics";
 import type { DebtLevel } from "@/domain/scoring/debt-level";
 import type { Outcome } from "@/domain/scoring/peer-verdict";
@@ -33,7 +34,15 @@ export interface ComparisonRow {
    * Caja neta = caja e inversiones a corto − deuda financiera total, del último
    * balance publicado (positivo = caja neta; negativo = deuda neta). Moneda de sus cuentas.
    */
-  netCash: { value: number; cash: number; debt: number; currency: string; debtMissing: boolean } | null;
+  netCash: {
+    value: number;
+    cash: number;
+    debt: number;
+    currency: string;
+    debtMissing: boolean;
+    /** La misma cifra en euros (último tipo del BCE guardado), solo para ordenar; null sin tipo de cambio. */
+    eur?: number | null;
+  } | null;
   growth: { value: number | null; basis: "quarter" | "ytd" | "year"; period: string };
   operatingMargin: number | null;
   /** Beneficio bruto ÷ ventas (últimos 12 meses o último año). */
@@ -110,12 +119,30 @@ export function netCashOf(c: Fundamentals): ComparisonRow["netCash"] {
   };
 }
 
-export type SortKey = "cheapest" | "quality" | "cash" | "debt" | "growth" | "margin" | "ticker";
+/**
+ * Pasa la caja neta a euros para poder ordenar empresas que publican en
+ * divisas distintas. Usa el último tipo guardado de cada divisa (para ordenar
+ * basta; la cifra que se ve sigue en su divisa).
+ */
+export function withNetCashInEur(rows: ComparisonRow[], rates: FxRate[]): ComparisonRow[] {
+  const table = new FxTable(rates);
+  const last = new Map<string, string>();
+  for (const r of rates) if ((last.get(r.quote) ?? "") < r.date) last.set(r.quote, r.date);
+  return rows.map((r) => {
+    if (!r.netCash) return r;
+    const cur = majorUnit(r.netCash.currency).currency;
+    const per = table.eurPer(r.netCash.currency, last.get(cur) ?? "9999-12-31");
+    return { ...r, netCash: { ...r.netCash, eur: per ? r.netCash.value * per.value : null } };
+  });
+}
+
+export type SortKey = "cheapest" | "quality" | "cash" | "netCash" | "debt" | "growth" | "margin" | "ticker";
 
 export const SORT_LABELS: Record<SortKey, string> = {
   cheapest: "Más barata frente a su historia",
   quality: "Mejor negocio (calidad)",
   cash: "Más caja libre",
+  netCash: "Más caja neta (de mejor a peor)",
   debt: "Menos deuda",
   growth: "Más crecimiento",
   margin: "Mayor margen neto",
@@ -132,6 +159,7 @@ export function sortRows(rows: ComparisonRow[], key: SortKey): ComparisonRow[] {
       case "cheapest": return r.valuation.deviation;
       case "quality": return r.quality === null ? null : -r.quality;
       case "cash": return r.fcfYield === null ? null : -r.fcfYield;
+      case "netCash": return r.netCash?.eur == null ? null : -r.netCash.eur;
       case "debt": return r.debt.level === null ? null : debtRank(r);
       case "growth": return r.growth.value === null ? null : -r.growth.value;
       case "margin": return r.netMargin === null ? null : -r.netMargin;
@@ -150,7 +178,7 @@ export function sortRows(rows: ComparisonRow[], key: SortKey): ComparisonRow[] {
 }
 
 export interface Highlight {
-  key: Exclude<SortKey, "ticker" | "margin">;
+  key: Exclude<SortKey, "ticker" | "margin" | "netCash">;
   row: ComparisonRow;
 }
 
