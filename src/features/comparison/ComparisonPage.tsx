@@ -21,7 +21,6 @@ import { loadSecurityDetail } from "@/features/watchlist/load";
 import { VerdictBadge, yearsText } from "@/features/watchlist/ficha/Indicators";
 import { signedPercent } from "@/features/watchlist/ficha/format";
 import { formatCurrency, formatMillions, formatNumber, formatPercent, SIN_DATO } from "@/lib/format";
-import { BUFFETT_TITLE, BuffettMark } from "@/features/stars/BuffettMark";
 import { cn } from "@/lib/cn";
 import { fundLineOf, FundsTable, type FundLine } from "@/features/portfolio/FundsTable";
 import { useWatchlist, useWatchlistFunds } from "@/features/watchlist/queries";
@@ -351,8 +350,7 @@ const COLUMN_SORT: { label: string; key: SortKey | null }[] = [
   { label: "Analista", key: null },
 ];
 
-/* Buffett y Valor quedan fijas a la izquierda al desplazar la tabla en horizontal */
-const BUFFETT_W = "w-[72px] min-w-[72px] max-w-[72px]";
+/* Valor queda fija a la izquierda al desplazar la tabla en horizontal */
 const STICKY = "sticky z-10 bg-surface-raised group-hover:bg-surface";
 
 function ComparisonTable({ rows, sort, onSort }: { rows: ComparisonRow[]; sort: SortKey; onSort: (k: SortKey) => void }) {
@@ -360,16 +358,11 @@ function ComparisonTable({ rows, sort, onSort }: { rows: ComparisonRow[]; sort: 
   const head = "px-3 py-2 text-left text-[11.5px] font-medium text-muted";
   return (
     <div className="scrollbar-visible overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface-raised shadow-card">
-      <table className="w-full min-w-[1180px] border-collapse">
+      <table className="w-full min-w-[1110px] border-collapse">
         <caption className="sr-only">Comparativa de fundamentales de las acciones que sigues</caption>
         <thead>
           <tr className="group border-b border-border">
-            <th scope="col" className={cn(head, STICKY, BUFFETT_W, "left-0 pr-0 pl-5")}>
-              <Tooltip content={`${BUFFETT_TITLE.watchlist}. Pasa el ratón por la «B» para ver por qué; los criterios, en «Estrellas».`}>
-                <span tabIndex={0} className="cursor-help">Buffett</span>
-              </Tooltip>
-            </th>
-            <th scope="col" className={cn(head, STICKY, "left-[72px] shadow-[6px_0_8px_-6px_rgba(0,0,0,0.18)]")}>Valor</th>
+            <th scope="col" className={cn(head, STICKY, "left-0 pl-5 shadow-[6px_0_8px_-6px_rgba(0,0,0,0.18)]")}>Valor</th>
             {COLUMN_SORT.map((c) => (
               <th key={c.label} scope="col" className={head} aria-sort={c.key && c.key === sort ? "descending" : undefined}>
                 {c.key ? (
@@ -396,10 +389,7 @@ function ComparisonTable({ rows, sort, onSort }: { rows: ComparisonRow[]; sort: 
               onClick={() => navigate(`/watchlist/${r.id}`)}
               className="group cursor-pointer border-b border-border align-middle transition-colors duration-150 last:border-0 hover:bg-surface/60"
             >
-              <td className={cn(STICKY, BUFFETT_W, "left-0 py-3 pr-0 pl-5 text-center")}>
-                <BuffettMark id={r.id} which="watchlist" />
-              </td>
-              <th scope="row" className={cn(STICKY, "left-[72px] py-3.5 pr-3 pl-3 text-left font-normal shadow-[6px_0_8px_-6px_rgba(0,0,0,0.18)]")}>
+              <th scope="row" className={cn(STICKY, "left-0 py-3.5 pr-3 pl-5 text-left font-normal shadow-[6px_0_8px_-6px_rgba(0,0,0,0.18)]")}>
                 <Link to={`/watchlist/${r.id}`} onClick={(e) => e.stopPropagation()} className="font-serif text-[17px] font-semibold tracking-tight hover:underline">
                   {r.ticker}
                 </Link>
