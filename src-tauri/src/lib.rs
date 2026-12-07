@@ -84,6 +84,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../../src/db/migrations/0011_fund_history_rescale.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 12,
+            description: "mensual de yahoo desde semanales",
+            sql: include_str!("../../src/db/migrations/0012_yahoo_monthly_from_weekly.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

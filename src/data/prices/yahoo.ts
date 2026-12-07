@@ -122,19 +122,17 @@ function weekEnd(date: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-const monthIndex = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
-
 /**
- * Serie mensual sin huecos. A veces Yahoo devuelve la «mensual» con un punto
- * cada tres meses (p. ej. Rio Tinto en Xetra), y entonces no llega a los 2 años
- * de historia que pide la valoración. En ese caso, los meses que cubre la serie
- * semanal se rehacen con ella y la mensual solo se usa antes. Cada semana
- * cuenta en el mes en que termina (su viernes): la del lunes 31-03-2025 al
- * 04-04-2025 es de abril, no de marzo.
+ * Serie mensual rehecha con las semanales en los meses que estas cubren; la
+ * mensual de Yahoo solo se usa antes. La mensual de Yahoo no es de fiar: a
+ * veces trae un punto cada tres meses (p. ej. Rio Tinto en Xetra) y otras el
+ * cierre de un mes es el de una fecha posterior (VUSA y SEC0 cerraban «marzo
+ * de 2025» con el precio del 4 de abril, tras la caída por los aranceles).
+ * Cada semana cuenta en el mes en que termina (su viernes): la del lunes
+ * 31-03-2025 al 04-04-2025 es de abril, no de marzo.
  */
 export function monthlyWithoutGaps(monthly: PriceBar[], weekly: PriceBar[]): PriceBar[] {
-  const gaps = monthly.some((b, k) => k > 0 && monthIndex(b.date) - monthIndex(monthly[k - 1]!.date) > 1);
-  if (!gaps || weekly.length === 0) return monthly;
+  if (weekly.length === 0) return monthly;
   const fromWeekly = aggregateBars(weekly.map((w) => ({ ...w, date: weekEnd(w.date) })), "1mo");
   const first = fromWeekly[0]!.date;
   return [...monthly.filter((b) => b.date.slice(0, 7) < first.slice(0, 7)), ...fromWeekly];

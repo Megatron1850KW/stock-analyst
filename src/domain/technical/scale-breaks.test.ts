@@ -59,3 +59,11 @@ describe("saltos de escala en el histórico de un fondo", () => {
     expect(describeScaleBreaks([{ date: "2018-03-01", factor: 40 }])).toMatch(/2018-03, precios anteriores ÷40/);
   });
 });
+
+describe("velas antiguas sin máximo ni mínimo", () => {
+  it("abarcan al menos la apertura y el cierre", async () => {
+    const { aggregateBars } = await import("./candles");
+    const [b] = aggregateBars([{ date: "2018-02-01", open: 6.493, high: null, low: null, close: 6.235, volume: null }], "1mo");
+    expect(b).toMatchObject({ open: 6.493, high: 6.493, low: 6.235, close: 6.235 });
+  });
+});

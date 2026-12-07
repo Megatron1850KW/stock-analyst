@@ -73,8 +73,12 @@ describe("serie mensual de Yahoo con huecos", () => {
     ]);
   });
 
-  it("sin huecos, la mensual se queda como está", () => {
+  it("aunque no tenga huecos, en los meses con semanales manda la semanal", () => {
     const monthly = [bar("2016-01-01", 1), bar("2016-02-01", 2)];
-    expect(monthlyWithoutGaps(monthly, [bar("2016-02-01", 9)])).toBe(monthly);
+    expect(monthlyWithoutGaps(monthly, [bar("2016-02-01", 9)]).map((b) => [b.date, b.close])).toEqual([
+      ["2016-01-01", 1],
+      ["2016-02-01", 9],
+    ]);
+    expect(monthlyWithoutGaps(monthly, [])).toBe(monthly);
   });
 });
