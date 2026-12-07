@@ -52,11 +52,24 @@ describe("serie mensual de Yahoo con huecos", () => {
     expect(monthlyWithoutGaps(monthly, weekly).map((b) => [b.date, b.close])).toEqual([
       ["2016-01-01", 1],
       ["2016-04-01", 2],
-      ["2016-06-01", 10],
+      // La semana del lunes 27-06 termina el viernes 1-07: cuenta en julio
       ["2016-07-01", 12],
       ["2016-08-01", 13],
       ["2016-09-01", 14],
       ["2016-10-01", 15],
+    ]);
+  });
+
+  it("una semana que empieza en un mes y termina en el siguiente cuenta en el segundo", () => {
+    // Como VUSA en 2025: la semana del lunes 31-03 cerró el 4-04, tras la caída por los aranceles
+    const monthly = [bar("2024-12-01", 1), bar("2025-03-01", 2)];
+    const weekly = [bar("2025-02-24", 107.4), bar("2025-03-24", 97.78), bar("2025-03-31", 89.29), bar("2025-04-28", 94.81)];
+    expect(monthlyWithoutGaps(monthly, weekly).map((b) => [b.date, b.close])).toEqual([
+      ["2024-12-01", 1],
+      ["2025-02-01", 107.4],
+      ["2025-03-01", 97.78],
+      ["2025-04-01", 89.29],
+      ["2025-05-01", 94.81],
     ]);
   });
 

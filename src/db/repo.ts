@@ -335,11 +335,12 @@ export interface PriceTarget {
   exchange: string | null;
   /** «proveedor:símbolo» guardado (ver 0006_price_symbols.sql). */
   price_symbol: string | null;
+  kind: "stock" | "etf" | "etc";
 }
 
 export function listPriceTargets(db: Db): Promise<PriceTarget[]> {
   return db.select(
-    `SELECT s.id, s.ticker, s.currency, s.market, s.name, s.exchange, s.price_symbol,
+    `SELECT s.id, s.ticker, s.currency, s.market, s.name, s.exchange, s.price_symbol, s.kind,
        (s.in_watchlist = 0 AND s.id NOT IN (SELECT security_id FROM transactions)) AS peer_only,
        (SELECT MAX(fetched_at) FROM prices p WHERE p.security_id = s.id AND p.interval = '1d') AS quote_fetched_at
      FROM securities s WHERE s.ticker IS NOT NULL AND s.market IN ('US', 'EU') ORDER BY s.ticker`,
