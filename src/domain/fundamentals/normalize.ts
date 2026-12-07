@@ -127,6 +127,53 @@ function normalizeConcept(facts: CompanyFacts, filing: FilingRef, def: ConceptDe
   return null;
 }
 
+const INV_TOTAL = "InvestmentsOtherThanInvestmentsAccountedForUsingEquityMethod";
+const INV_NONCURRENT = "NoncurrentInvestmentsOtherThanInvestmentsAccountedForUsingEquityMethod";
+
+/**
+ * Inversiones a corto en NIIF cuando el informe no las da con una etiqueta
+ * estándar (Grab las publica con una propia, que companyfacts no trae): las
+ * «otras inversiones» totales menos su parte no corriente, ambas etiquetas
+ * NIIF del mismo informe y del mismo cierre. Es una identidad contable
+ * (total = corriente + no corriente), no una estimación; la etiqueta de origen
+ * lo dice. Comprobado con el 20-F 2025 de Grab: 4.394 − 1.023 = 3.371 M$,
+ * la cifra de su balance.
+ */
+function derivedCurrentInvestments(
+  facts: CompanyFacts,
+  filings: FilingRef[],
+  currencies: Map<string, string | null>,
+  out: NormalizedFact[],
+  gaps: ConceptGap[],
+): void {
+  const ref = (tag: string): TagRef => ({ taxonomy: "ifrs-full", tag });
+  for (const filing of filings) {
+    const gapAt = gaps.findIndex((g) => g.accession === filing.accession && g.concept === "short_term_investments");
+    if (gapAt < 0) continue;
+    const currency = currencies.get(filing.accession) ?? null;
+    const total = entriesFor(facts, ref(INV_TOTAL), "money", filing.accession, currency);
+    const nonCurrent = entriesFor(facts, ref(INV_NONCURRENT), "money", filing.accession, currency);
+    if (!total || !nonCurrent || total.unit !== nonCurrent.unit) continue;
+    const rows: NormalizedFact[] = [];
+    for (const t of dedupe(total.entries)) {
+      const nc = nonCurrent.entries.find((e) => e.end === t.end);
+      if (!nc || t.val - nc.val < 0) continue;
+      rows.push({
+        accession: filing.accession,
+        concept: "short_term_investments",
+        sourceTag: `ifrs-full:${INV_TOTAL} − ifrs-full:${INV_NONCURRENT}`,
+        value: t.val - nc.val,
+        unit: total.unit,
+        periodStart: null,
+        periodEnd: t.end,
+      });
+    }
+    if (!rows.some((r) => daysBetween(r.periodEnd, filing.reportDate) <= PERIOD_TOLERANCE_DAYS)) continue;
+    out.push(...rows);
+    gaps.splice(gapAt, 1);
+  }
+}
+
 const fmtRate = (r: number) => r.toFixed(4).replace(/0+$/, "").replace(/\.$/, "").replace(".", ",");
 
 /** Nota que acompaña a la etiqueta de origen de una cifra pasada a USD al cambio de conveniencia. */
@@ -165,6 +212,7 @@ export function normalizeCompanyFacts(facts: CompanyFacts, filings: FilingRef[])
       else gaps.push({ accession: filing.accession, concept: def.id });
     }
   }
+  derivedCurrentInvestments(facts, filings, currencies, out, gaps);
   // El cambio del informe más reciente que lo traiga
   let latest: FilingRef | null = null;
   let local: string | null = null;

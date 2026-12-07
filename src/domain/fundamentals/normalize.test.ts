@@ -161,3 +161,40 @@ describe("20-F en otra divisa con conversión de conveniencia (datos FICTICIOS a
     expect(convenienceFromTags(["us-gaap:Revenues"])).toBeNull();
   });
 });
+
+describe("inversiones a corto en NIIF sin etiqueta estándar (cifras reales del 20-F 2025 de Grab, en millones; entidad ficticia)", () => {
+  const ACC = "0009999999-26-000099";
+  const filing = { accession: ACC, form: "20-F", reportDate: "2025-12-31", filingDate: "2026-03-06", primaryDocument: "x.htm" } as (typeof chosen)[number];
+  const entry = (end: string, val: number) => ({ end, val, accn: ACC, fy: 2025, fp: "FY", form: "20-F", filed: "2026-03-06" });
+  const cf = (withNoncurrent: boolean) =>
+    companyFactsSchema.parse({
+      cik: 9999999,
+      entityName: "Ficticia Holdings",
+      facts: {
+        "ifrs-full": {
+          CashAndCashEquivalents: { units: { USD: [entry("2025-12-31", 3_433), entry("2024-12-31", 2_964)] } },
+          InvestmentsOtherThanInvestmentsAccountedForUsingEquityMethod: { units: { USD: [entry("2025-12-31", 4_394), entry("2024-12-31", 3_430)] } },
+          ...(withNoncurrent
+            ? { NoncurrentInvestmentsOtherThanInvestmentsAccountedForUsingEquityMethod: { units: { USD: [entry("2025-12-31", 1_023), entry("2024-12-31", 765)] } } }
+            : {}),
+        },
+      },
+    });
+
+  it("las calcula como total − no corrientes y dice de dónde salen", () => {
+    const r = normalizeCompanyFacts(cf(true), [filing]);
+    const sti = r.facts.filter((f) => f.concept === "short_term_investments");
+    expect(sti.map((f) => [f.periodEnd, f.value])).toEqual([
+      ["2025-12-31", 3_371],
+      ["2024-12-31", 2_665],
+    ]);
+    expect(sti[0]!.sourceTag).toContain("InvestmentsOtherThanInvestmentsAccountedForUsingEquityMethod − ifrs-full:Noncurrent");
+    expect(r.gaps).not.toContainEqual({ accession: ACC, concept: "short_term_investments" });
+  });
+
+  it("sin la parte no corriente no inventa nada: queda el hueco", () => {
+    const r = normalizeCompanyFacts(cf(false), [filing]);
+    expect(r.facts.some((f) => f.concept === "short_term_investments")).toBe(false);
+    expect(r.gaps).toContainEqual({ accession: ACC, concept: "short_term_investments" });
+  });
+});
