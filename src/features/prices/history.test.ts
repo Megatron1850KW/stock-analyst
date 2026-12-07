@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getPriceBars, getPriceHistoryMeta, getSplits } from "@/db/repo";
 import { importUsTicker } from "@/features/watchlist/import-us";
 import { fakePrices } from "../../../tests/helpers/fake-prices";
@@ -33,8 +33,16 @@ describe("histórico de precios (datos ficticios)", () => {
   it("no vuelve a pedirlo hasta que pasan 30 días", async () => {
     const { db, target } = await setup();
     const calls: string[] = [];
-    await syncPriceHistory(db, fakePrices({ calls }), target, { today });
+    // La fecha de descarga se guarda con el reloj real: se fija en «hoy» del test
+    vi.useFakeTimers({ toFake: ["Date"], now: today });
+    try {
+      await syncPriceHistory(db, fakePrices({ calls }), target, { today });
+    } finally {
+      vi.useRealTimers();
+    }
     expect(await syncPriceHistory(db, fakePrices({ calls }), target, { today: new Date("2026-11-10T00:00:00Z") })).toEqual({ status: "skipped" });
+    // Tampoco si lo ofrece otro proveedor (Tiingo ↔ Yahoo de respaldo)
+    expect(await syncPriceHistory(db, { ...fakePrices({ calls }), id: "otro" }, target, { today: new Date("2026-11-10T00:00:00Z") })).toEqual({ status: "skipped" });
     expect((await syncPriceHistory(db, fakePrices({ calls }), target, { today: new Date("2026-12-01T00:00:00Z") })).status).toBe("updated");
     expect(calls.filter((c) => c.startsWith("history"))).toHaveLength(2);
   });

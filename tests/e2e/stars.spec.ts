@@ -84,12 +84,13 @@ test("estrellas de la watchlist y de la cartera, con sus razones", async ({ page
   await page.getByRole("heading", { name: "Criterio Buffett" }).scrollIntoViewIfNeeded();
   await shot(page, "24-criterio-buffett");
 
-  // Portada: columna «Buffett» a la izquierda y «Caja neta» a la derecha de «¿Genera caja?»
+  // Portada: sin columna «Buffett»; «Caja neta» a la derecha de «¿Genera caja?»
   await page.goto("/#/");
   const comp = page.getByRole("table", { name: /Comparativa de fundamentales/ });
   await expect(comp.getByRole("row", { name: /GOOG/ })).toBeVisible();
   const heads = await comp.getByRole("columnheader").allTextContents();
-  expect(heads[0]).toBe("Buffett");
+  expect(heads[0]).toBe("Valor");
+  expect(heads).not.toContain("Buffett");
   expect(heads.indexOf("Caja neta")).toBe(heads.indexOf("¿Genera caja?") + 1);
   // MU y GOOG publican caja y deuda: cifra con signo y si es caja neta o deuda neta
   await expect(comp.getByRole("row", { name: /MU/ })).toContainText(/[+−][\d.,]+ (mil )?M\$(Caja|Deuda) neta/);

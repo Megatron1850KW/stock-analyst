@@ -4,10 +4,11 @@ import { aggregateBars } from "@/domain/technical/candles";
 import type { PriceBar, PriceHistory, PriceProvider, Quote, Split, SymbolTarget } from "./provider";
 
 /**
- * Yahoo Finance como respaldo de Alpha Vantage para las bolsas europeas: sin
+ * Yahoo Finance como respaldo de Alpha Vantage (bolsas europeas) y de Tiingo
+ * (EE. UU.): sin
  * clave ni cupo publicado, con Madrid incluida y décadas de histórico. No es
  * una API oficial (puede cambiar o limitarse sin aviso), así que solo entra
- * cuando Alpha Vantage no tiene el valor o se ha agotado su cupo.
+ * cuando el principal no tiene el valor, falla o se ha agotado su cupo.
  *
  * Sus cierres («close») ya vienen ajustados por splits y no por dividendos,
  * igual que los guarda la app.
@@ -19,10 +20,17 @@ export const YAHOO_SUFFIX: Record<string, string> = {
   FH: "HE", AV: "VI", LN: "L", SW: "SW", SE: "SW", SS: "ST", DC: "CO", NO: "OL",
 };
 
-/** Símbolo de Yahoo de un valor europeo (ticker + sufijo de su bolsa), o null si su bolsa no está en la tabla. */
+/**
+ * Símbolo de Yahoo: en EE. UU., el ticker (BRK.B → BRK-B); en Europa, ticker
+ * + sufijo de su bolsa, o null si su bolsa no está en la tabla.
+ */
 export function yahooSymbol(target: SymbolTarget): string | null {
-  const suffix = YAHOO_SUFFIX[target.exchange ?? ""];
   const ticker = target.ticker.trim().toUpperCase().replace(/\//g, "-").replace(/\s+/g, "-");
+  if (target.market === "US") {
+    const us = ticker.replace(/\./g, "-");
+    return /^[A-Z0-9-]{1,12}$/.test(us) ? us : null;
+  }
+  const suffix = YAHOO_SUFFIX[target.exchange ?? ""];
   if (!suffix || !/^[A-Z0-9.-]{1,12}$/.test(ticker)) return null;
   return `${ticker}.${suffix}`;
 }

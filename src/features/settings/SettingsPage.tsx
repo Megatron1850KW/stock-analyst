@@ -215,6 +215,16 @@ export function SettingsPage() {
                 ))}
               </Select>
             </Field>
+            <Field label="Respaldo para EE. UU." htmlFor="price-provider-us-backup" hint="Yahoo Finance (sin clave): se usa cuando Tiingo no da el precio de una acción, falla o limita las consultas (su plan gratuito admite 50 por hora). No es un servicio oficial: cada vez se prueba antes Tiingo.">
+              <Select
+                id="price-provider-us-backup"
+                value={settings.priceProviderUsBackup ?? ""}
+                onChange={(e) => save({ priceProviderUsBackup: (e.target.value || null) as Settings["priceProviderUsBackup"] })}
+              >
+                <option value="">Sin respaldo</option>
+                <option value="yahoo">Yahoo Finance</option>
+              </Select>
+            </Field>
             <Field label="Precios de bolsas europeas" htmlFor="price-provider-eu" hint="Alpha Vantage (cuenta gratuita, 25 consultas al día): cubre París, Ámsterdam y otras bolsas, pero no Madrid. Cada acción gasta una consulta al actualizar precios y tres al añadirla o renovar su histórico (una vez al mes).">
               <Select
                 id="price-provider-eu"
