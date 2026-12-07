@@ -23,6 +23,9 @@ describe("Yahoo Finance (datos FICTICIOS)", () => {
     expect(yahooSymbol({ ticker: "SXRS", name: "x", exchange: "GR", currency: "EUR" })).toBe("SXRS.DE");
     expect(yahooSymbol({ ticker: "UCG", name: "x", exchange: "IM", currency: "EUR" })).toBe("UCG.MI");
     expect(yahooSymbol({ ticker: "X", name: "x", exchange: "ZZ", currency: "EUR" })).toBeNull();
+    // EE. UU.: el propio ticker, con guion en las clases de acciones
+    expect(yahooSymbol({ ticker: "GRAB", name: "x", exchange: "Nasdaq", currency: "USD", market: "US" })).toBe("GRAB");
+    expect(yahooSymbol({ ticker: "BRK.B", name: "x", exchange: "NYSE", currency: "USD", market: "US" })).toBe("BRK-B");
   });
 
   it("velas, splits y cotización; descarta las velas sin cierre", () => {

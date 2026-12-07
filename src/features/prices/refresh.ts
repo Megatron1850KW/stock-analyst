@@ -17,13 +17,21 @@ export interface PriceProviders {
   EU: PriceProvider | null;
   /** Respaldo europeo (Yahoo Finance): si el principal no tiene el valor o se agota su cupo. */
   EUBackup?: PriceProvider | null;
+  /** Respaldo de EE. UU. (Yahoo Finance): si Tiingo falla, no tiene el valor o limita las consultas. */
+  USBackup?: PriceProvider | null;
 }
 
-export function providersFor(settings: { priceProvider: string | null; priceProviderEu: string | null; priceProviderEuBackup?: string | null }): PriceProviders {
-  return { US: providerFor(settings.priceProvider), EU: providerFor(settings.priceProviderEu), EUBackup: providerFor(settings.priceProviderEuBackup ?? null) };
+export function providersFor(settings: { priceProvider: string | null; priceProviderEu: string | null; priceProviderEuBackup?: string | null; priceProviderUsBackup?: string | null }): PriceProviders {
+  return {
+    US: providerFor(settings.priceProvider),
+    EU: providerFor(settings.priceProviderEu),
+    EUBackup: providerFor(settings.priceProviderEuBackup ?? null),
+    USBackup: providerFor(settings.priceProviderUsBackup ?? null),
+  };
 }
 
-export const providersLabel = (p: PriceProviders) => [p.US?.label, p.EU?.label, p.EUBackup?.label].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " y $1");
+export const providersLabel = (p: PriceProviders) =>
+  [...new Set([p.US?.label, p.EU?.label, p.EUBackup?.label, p.USBackup?.label].filter(Boolean))].join(", ").replace(/, ([^,]*)$/, " y $1");
 
 /** Días que vale la cotización de un competidor: para compararlo no hace falta el precio de cada día, y así se ahorran consultas del plan gratuito. */
 export const PEER_QUOTE_MAX_AGE_DAYS = 7;
@@ -48,7 +56,7 @@ async function symbolFor(db: Db, provider: PriceProvider, t: PriceTarget, now: D
     if (!saved.startsWith("!")) return saved;
     if (now.getTime() - Date.parse(saved.slice(1)) < SYMBOL_RETRY_DAYS * 86_400_000) return null;
   }
-  const found = await provider.resolveSymbol({ ticker: t.ticker, name: t.name, exchange: t.exchange, currency: t.currency });
+  const found = await provider.resolveSymbol({ ticker: t.ticker, name: t.name, exchange: t.exchange, currency: t.currency, market: t.market });
   await savePriceSymbol(db, t.id, `${provider.id}:${found ?? `!${now.toISOString().slice(0, 10)}`}`);
   return found;
 }
@@ -75,7 +83,7 @@ export async function refreshPrices(
   async function tryProvider(provider: PriceProvider, target: PriceTarget): Promise<{ status: "ok" } | { status: "skip" | "error" | "stopped"; message: string }> {
     // Ya se avisó una vez de que se acabaron sus consultas: no se repite por cada valor
     if (stopped.has(provider.id)) return { status: "stopped", message: "" };
-    const reason = provider.unsupported?.({ ticker: target.ticker, name: target.name, exchange: target.exchange, currency: target.currency });
+    const reason = provider.unsupported?.({ ticker: target.ticker, name: target.name, exchange: target.exchange, currency: target.currency, market: target.market });
     if (reason) return { status: "skip", message: reason };
     let symbol: string | null;
     try {
@@ -100,29 +108,31 @@ export async function refreshPrices(
       result.updated++;
     } catch (e) {
       // Sin clave o sin consultas para hoy no tiene sentido seguir con ese proveedor
-      if (String(e).includes("Falta la clave") || e instanceof ProviderLimitError) stopped.add(provider.id);
+      // (Tiingo gratis: 50 consultas por hora; al pasarse responde 429 y lo que falta va al respaldo)
+      if (String(e).includes("Falta la clave") || String(e).includes("ha limitado las consultas") || e instanceof ProviderLimitError) stopped.add(provider.id);
       return { status: "error", message: e instanceof Error ? e.message : String(e) };
     }
     try {
       if ((await syncPriceHistory(db, provider, { ...target, symbol })).status === "updated") result.histories++;
     } catch (e) {
       result.failed.push({ ticker: target.ticker, message: `Histórico: ${e instanceof Error ? e.message : String(e)}` });
-      if (e instanceof ProviderLimitError) stopped.add(provider.id);
+      if (e instanceof ProviderLimitError || String(e).includes("ha limitado las consultas")) stopped.add(provider.id);
     }
     return { status: "ok" };
   }
 
   for (const target of targets) {
     const primary = byMarket[target.market];
-    const backup = target.market === "EU" ? (byMarket.EUBackup ?? null) : null;
+    const backup = (target.market === "EU" ? byMarket.EUBackup : byMarket.USBackup) ?? null;
     if (!primary && !backup) {
       if (target.market === "EU" && !target.peer_only) {
         result.failed.push({ ticker: target.ticker, message: "Elige un proveedor de precios europeos en Ajustes." });
       }
       continue;
     }
-    // Un valor que ya va por el respaldo se queda en él: así no gasta consultas del principal
-    const onBackup = !!backup && (target.price_symbol ?? "").startsWith(`${backup.id}:`) && !(target.price_symbol ?? "").startsWith(`${backup.id}:!`);
+    // Un valor europeo que ya va por el respaldo se queda en él: así no gasta consultas
+    // de Alpha Vantage. En EE. UU. se vuelve a probar siempre Tiingo primero.
+    const onBackup = target.market === "EU" && !!backup && (target.price_symbol ?? "").startsWith(`${backup.id}:`) && !(target.price_symbol ?? "").startsWith(`${backup.id}:!`);
     const order = [onBackup ? backup : primary, onBackup ? null : backup].filter((p): p is PriceProvider => !!p);
     const messages: { status: "skip" | "error" | "stopped"; message: string }[] = [];
     let done = false;

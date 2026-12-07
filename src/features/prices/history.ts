@@ -39,7 +39,9 @@ export async function syncPriceHistory(
   { force = false, today = new Date() }: { force?: boolean; today?: Date } = {},
 ): Promise<HistorySyncResult> {
   const meta = await getPriceHistoryMeta(db, target.id);
-  if (!force && meta?.source === provider.id && historyIsFresh(meta.fetched_at, today)) return { status: "skipped" };
+  // Un histórico reciente vale aunque sea de otro proveedor (Tiingo o su respaldo, Yahoo):
+  // así, alternar entre ellos un día no vuelve a descargar 11 años de precios
+  if (!force && meta && historyIsFresh(meta.fetched_at, today)) return { status: "skipped" };
 
   const symbol = target.symbol ?? providerSymbol(target.ticker);
   const from = `${today.getUTCFullYear() - HISTORY_YEARS}-01-01`;

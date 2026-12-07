@@ -121,6 +121,29 @@ describe("precios por mercado (datos FICTICIOS)", () => {
     expect(euCalls).toEqual([]);
   });
 
+  it("EE. UU.: si Tiingo falla o limita las consultas, el precio sale del respaldo y al día siguiente se prueba Tiingo otra vez", async () => {
+    const { db, ids } = await setup();
+    const usCalls: string[] = [];
+    const backupCalls: string[] = [];
+    const limited: PriceProvider = {
+      ...fakePrices({ calls: usCalls }),
+      id: "tiingo-test",
+      quote: async (s) => {
+        usCalls.push(`quote:${s}`);
+        throw new Error("api.tiingo.com ha limitado las consultas. Inténtalo de nuevo en unos minutos.");
+      },
+    };
+    const backup: PriceProvider = { ...fakePrices({ calls: backupCalls, price: 2.78 }), id: "yahoo-test", label: "Respaldo ficticio", resolveSymbol: async (t) => (t.market === "US" ? t.ticker : null) };
+    const r = await refreshPrices(db, { US: limited, EU: null, USBackup: backup }, ids.us, today);
+    expect(r).toMatchObject({ updated: 1, failed: [] });
+    expect(await getLatestQuote(db, ids.us)).toMatchObject({ close: 2.78, source: "yahoo-test" });
+
+    // Otro día con Tiingo funcionando: se vuelve a él (el respaldo no se queda fijo en EE. UU.)
+    const ok: PriceProvider = { ...fakePrices({ calls: usCalls, price: 3, quoteDate: "2026-10-26" }), id: "tiingo-test" };
+    await refreshPrices(db, { US: ok, EU: null, USBackup: backup }, ids.us, new Date("2026-10-26T20:00:00Z"));
+    expect(await getLatestQuote(db, ids.us)).toMatchObject({ close: 3, source: "tiingo-test" });
+  });
+
   it("sin proveedor europeo, las europeas de tu watchlist avisan de que falta elegirlo", async () => {
     const { db } = await setup();
     const r = await refreshPrices(db, { US: fakePrices(), EU: null }, undefined, today);

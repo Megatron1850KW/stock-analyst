@@ -43,6 +43,8 @@ export interface SymbolTarget {
   /** Código de bolsa de OpenFIGI (SM, GY, LN…) o null en EE. UU. */
   exchange: string | null;
   currency: string;
+  /** Mercado del valor: en EE. UU. el símbolo es el propio ticker. */
+  market?: "US" | "EU";
 }
 
 export interface PriceProvider {

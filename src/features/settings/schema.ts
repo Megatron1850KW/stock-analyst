@@ -35,6 +35,8 @@ export const settingsSchema = z.object({
   priceProviderEu: z.enum(["alphavantage"]).nullable(),
   /** Respaldo para Europa: cuando el principal no tiene el valor o se agota su cupo. */
   priceProviderEuBackup: z.enum(["yahoo"]).nullable(),
+  /** Respaldo para EE. UU.: cuando Tiingo falla, no tiene el valor o limita las consultas. */
+  priceProviderUsBackup: z.enum(["yahoo"]).nullable(),
   baseCurrency: z.enum(["EUR", "USD"]),
   language: z.enum(["es"]),
   theme: z.enum(["system", "light", "dark"]),
@@ -56,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   priceProvider: "tiingo",
   priceProviderEu: "alphavantage",
   priceProviderEuBackup: "yahoo",
+  priceProviderUsBackup: "yahoo",
   baseCurrency: "EUR",
   language: "es",
   theme: "system",
