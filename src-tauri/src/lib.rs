@@ -80,14 +80,26 @@ fn migrations() -> Vec<Migration> {
         },
         Migration {
             version: 11,
-            description: "cierres diarios",
-            sql: include_str!("../../src/db/migrations/0011_daily_prices.sql"),
+            description: "historico de fondos sin saltos de escala",
+            sql: include_str!("../../src/db/migrations/0011_fund_history_rescale.sql"),
             kind: MigrationKind::Up,
         },
         Migration {
             version: 12,
+            description: "mensual de yahoo desde semanales",
+            sql: include_str!("../../src/db/migrations/0012_yahoo_monthly_from_weekly.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 13,
+            description: "cierres diarios",
+            sql: include_str!("../../src/db/migrations/0013_daily_prices.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 14,
             description: "hechos relevantes",
-            sql: include_str!("../../src/db/migrations/0012_corporate_events.sql"),
+            sql: include_str!("../../src/db/migrations/0014_corporate_events.sql"),
             kind: MigrationKind::Up,
         },
     ]

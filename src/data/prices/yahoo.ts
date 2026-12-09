@@ -91,7 +91,9 @@ export function yahooBars(chart: YahooChart): PriceBar[] {
   ts.forEach((t, k) => {
     const close = q.close?.[k];
     if (close == null || !(close > 0)) return;
-    bars.push({ date: localDate(t, tz), open: q.open?.[k] ?? null, high: q.high?.[k] ?? null, low: q.low?.[k] ?? null, close, volume: q.volume?.[k] ?? null });
+    // En velas antiguas Yahoo da a veces máximo y mínimo 0: mejor sin dato
+    const pos = (v: number | null | undefined) => (v != null && v > 0 ? v : null);
+    bars.push({ date: localDate(t, tz), open: pos(q.open?.[k]), high: pos(q.high?.[k]), low: pos(q.low?.[k]), close, volume: q.volume?.[k] ?? null });
   });
   return bars.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -119,19 +121,25 @@ export function yahooQuote(chart: YahooChart): Quote {
   return { symbol: chart.meta.symbol, price, open: sameDay?.open ?? null, high: sameDay?.high ?? null, low: sameDay?.low ?? null, volume: sameDay?.volume ?? null, date, ...(previousClose && { previousClose }) };
 }
 
-const monthIndex = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
+/** Viernes de la semana que empieza en `date` (lunes). */
+function weekEnd(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 4);
+  return d.toISOString().slice(0, 10);
+}
 
 /**
- * Serie mensual sin huecos. A veces Yahoo devuelve la «mensual» con un punto
- * cada tres meses (p. ej. Rio Tinto en Xetra), y entonces no llega a los 2 años
- * de historia que pide la valoración. En ese caso, los meses que cubre la serie
- * semanal se rehacen con ella (cierre de la última semana que empieza en el
- * mes) y la mensual solo se usa antes.
+ * Serie mensual rehecha con las semanales en los meses que estas cubren; la
+ * mensual de Yahoo solo se usa antes. La mensual de Yahoo no es de fiar: a
+ * veces trae un punto cada tres meses (p. ej. Rio Tinto en Xetra) y otras el
+ * cierre de un mes es el de una fecha posterior (VUSA y SEC0 cerraban «marzo
+ * de 2025» con el precio del 4 de abril, tras la caída por los aranceles).
+ * Cada semana cuenta en el mes en que termina (su viernes): la del lunes
+ * 31-03-2025 al 04-04-2025 es de abril, no de marzo.
  */
 export function monthlyWithoutGaps(monthly: PriceBar[], weekly: PriceBar[]): PriceBar[] {
-  const gaps = monthly.some((b, k) => k > 0 && monthIndex(b.date) - monthIndex(monthly[k - 1]!.date) > 1);
-  if (!gaps || weekly.length === 0) return monthly;
-  const fromWeekly = aggregateBars(weekly, "1mo");
+  if (weekly.length === 0) return monthly;
+  const fromWeekly = aggregateBars(weekly.map((w) => ({ ...w, date: weekEnd(w.date) })), "1mo");
   const first = fromWeekly[0]!.date;
   return [...monthly.filter((b) => b.date.slice(0, 7) < first.slice(0, 7)), ...fromWeekly];
 }
