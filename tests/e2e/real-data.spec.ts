@@ -97,11 +97,21 @@ test("MU y GOOG con datos reales de la SEC", async ({ page }) => {
   await expect(quote).toContainText("en 1 año");
   await expect(quote.getByRole("heading", { name: "Comparables" })).toBeVisible();
   for (const t of ["WDC", "STX", "INTC", "NVDA"]) await expect(quote.getByRole("link", { name: new RegExp(`^${t}`) })).toBeVisible();
+  // Datos clave con las cifras de sus informes y eventos ya guardados (8-K del listado de la SEC)
+  const stats = quote.getByLabel("Datos clave");
+  await expect(stats).toContainText("Capitalización");
+  await expect(stats).toContainText("Rango de 52 semanas");
+  await expect(quote.getByRole("list", { name: "Eventos" })).toContainText(/Publica su 10-Q|Publica su 10-K/);
   if (SCREENSHOTS) {
     await quote.evaluate((el) => el.scrollIntoView({ block: "start" }));
     await page.mouse.move(5, 5);
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${SCREENSHOTS}/37-cotizacion.png` });
+    await page.setViewportSize({ width: 1440, height: 1900 });
+    await quote.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SCREENSHOTS}/39-cotizacion-completa.png` });
+    await page.setViewportSize({ width: 1440, height: 1000 });
   }
   await quote.getByRole("button", { name: "WDC" }).click();
   await quote.getByRole("button", { name: "NVDA" }).click();

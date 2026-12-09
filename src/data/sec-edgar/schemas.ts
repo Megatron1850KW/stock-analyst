@@ -21,6 +21,8 @@ export const filingColumnsSchema = z.object({
   form: z.array(z.string()),
   primaryDocument: z.array(z.string()),
   isXBRL: z.array(z.number()).optional(),
+  /** Apartados de cada 8-K («2.02,9.01»): qué tipo de hecho relevante es. */
+  items: z.array(z.string()).optional(),
 });
 export type FilingColumns = z.infer<typeof filingColumnsSchema>;
 

@@ -5,7 +5,10 @@ import { SourceValue } from "@/components/ui/source-value";
 import { CHART_PERIODS, dayChange, PERIOD_LABELS, PERIOD_NAMES, seriesForPeriod, type ChartPeriod, type DayChange, type PeriodSeries } from "@/domain/technical/price-chart";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import type { Analysis } from "@/features/watchlist/analysis";
+import { KeyStats } from "./KeyStats";
 import type { PriceView } from "./load";
+import { Timeline } from "./Timeline";
 import { PriceChart, SERIES_COLORS, signed, type CompareSeries } from "./PriceChart";
 import { useMarketView } from "./queries";
 
@@ -122,7 +125,7 @@ function PeerCard({ peer, selfDate, colorVar }: { peer: PriceView & { reason: st
   );
 }
 
-export function MarketPanel({ securityId }: { securityId: number }) {
+export function MarketPanel({ securityId, analysis }: { securityId: number; analysis: Analysis | null }) {
   const { data, isLoading } = useMarketView(securityId);
   const [period, setPeriod] = useState<ChartPeriod>("6m");
   const [compareIds, setCompareIds] = useState<number[]>([]);
@@ -198,7 +201,7 @@ export function MarketPanel({ securityId }: { securityId: number }) {
         {hasChart ? (
           <PriceChart ticker={self.ticker} currency={self.currency} series={series} compare={compare} />
         ) : (
-          <div className="flex h-[300px] items-center justify-center text-[13px] text-muted">Aún no hay precios guardados para dibujar este periodo.</div>
+          <div className="flex h-[210px] items-center justify-center text-[13px] text-muted">Aún no hay precios guardados para dibujar este periodo.</div>
         )}
 
         <div className="mt-3 flex flex-wrap gap-1" role="group" aria-label="Periodo del gráfico">
@@ -228,6 +231,12 @@ export function MarketPanel({ securityId }: { securityId: number }) {
         </p>
       </div>
 
+      <div className="mt-6">
+        <h3 className="mb-1 text-[14px] font-semibold">Datos clave</h3>
+        <KeyStats view={self} day={day} analysis={analysis} />
+        <p className="mt-2 text-[11.5px] text-muted">Capitalización, PER, dividendo y BPA calculados con sus informes y el último precio; pasa el ratón para ver de dónde sale cada cifra.</p>
+      </div>
+
       {peers.length > 0 && (
         <div className="mt-6">
           <h3 className="mb-2 text-[14px] font-semibold">Comparables</h3>
@@ -239,6 +248,11 @@ export function MarketPanel({ securityId }: { securityId: number }) {
           <p className="mt-2 text-[11.5px] text-muted">Precio de cada competidor tal como se guardó la última vez (se renueva como mucho cada 7 días) y su evolución de 6 meses.</p>
         </div>
       )}
+
+      <div className="mt-6">
+        <h3 className="mb-1 text-[14px] font-semibold">Eventos</h3>
+        <Timeline view={data!} />
+      </div>
     </div>
   );
 }

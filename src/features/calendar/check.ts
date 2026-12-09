@@ -6,6 +6,7 @@ import { getFilings } from "@/db/repo";
 import { CALENDAR_CONFIG, expectedNextReport, reportLabel, type ReportRegime } from "@/domain/calendar/expected";
 import { pickEsefFilings } from "@/domain/fundamentals/esef";
 import { selectFilings, toRows, type FilingRef } from "@/domain/fundamentals/select-filings";
+import { saveEventsFromSubmissions } from "@/features/market/events";
 import { importEuIsin } from "@/features/watchlist/import-eu";
 import { importUsTicker } from "@/features/watchlist/import-us";
 
@@ -93,7 +94,10 @@ export async function checkNewReports(deps: CheckDeps, opts: { force?: boolean; 
           missingUa ||= !deps.sec;
           continue;
         }
-        const sel = selectFilings(toRows((await deps.sec.submissions(s.cik)).filings.recent));
+        const submissions = await deps.sec.submissions(s.cik);
+        // De paso, los hechos relevantes (8-K/6-K) de ese mismo listado
+        await saveEventsFromSubmissions(db, s.id, s.cik, submissions, today);
+        const sel = selectFilings(toRows(submissions.filings.recent));
         source = [...sel.annual, ...sel.interim];
       }
     } catch (e) {

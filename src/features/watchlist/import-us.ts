@@ -2,6 +2,7 @@ import { filingUrl, findTicker, type SecClient } from "@/data/sec-edgar/client";
 import type { Db } from "@/db/client";
 import { isTracked, pruneFilings, replaceFilingFacts, syncDocumentRequests, upsertFiling, upsertUsSecurity } from "@/db/repo";
 import { missingReportRequests } from "@/features/document-requests/missing";
+import { saveEventsFromSubmissions } from "@/features/market/events";
 import { historyFilingsFromFacts } from "@/domain/fundamentals/history-filings";
 import type { CompanyFacts } from "@/data/sec-edgar/schemas";
 import { parseIxbrl } from "@/domain/fundamentals/ixbrl";
@@ -149,6 +150,8 @@ export async function importUsTicker(
     );
   }
   await pruneFilings(db, securityId, toSave.map(({ f }) => f.accession));
+  // Hechos relevantes (8-K/6-K) del mismo listado: sin pedir nada más
+  await saveEventsFromSubmissions(db, securityId, match.cik, submissions);
 
   const gapsByAccession = new Map<string, string[]>();
   for (const g of normalized.gaps) gapsByAccession.set(g.accession, [...(gapsByAccession.get(g.accession) ?? []), g.concept]);

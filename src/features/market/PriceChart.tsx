@@ -176,7 +176,7 @@ export function PriceChart({ ticker, currency, series, compare }: PriceChartProp
       </div>
       <div
         ref={ref}
-        className="h-[300px] w-full"
+        className="h-[210px] w-full"
         role="img"
         aria-label={comparing ? `Evolución en % de ${ticker} frente a ${compare.map((c) => c.ticker).join(", ")}` : `Precio de ${ticker} ${series.period}`}
       />

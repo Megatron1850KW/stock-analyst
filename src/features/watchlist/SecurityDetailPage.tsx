@@ -145,9 +145,9 @@ export function SecurityDetailPage() {
       <Section
         id="cotizacion"
         title="Cotización"
-        description="Precio de hoy frente al cierre anterior, su evolución por periodos y la de sus competidores. Se dibuja con los precios ya guardados: no gasta consultas de los proveedores."
+        description="Precio de hoy frente al cierre anterior, su evolución por periodos, datos clave, competidores y eventos. Todo con lo que la app ya tiene guardado: no gasta consultas de los proveedores."
       >
-        <MarketPanel securityId={s.id} />
+        <MarketPanel securityId={s.id} analysis={a} />
       </Section>
 
       <div className="mt-10">
