@@ -3,6 +3,7 @@ import type { Db } from "@/db/client";
 import { getPriceHistoryMeta, replaceDailyBars, replacePriceBars, replaceSplits, savePriceHistoryMeta } from "@/db/repo";
 import { HISTORY_YEARS } from "@/domain/fundamentals/history-filings";
 import { aggregateBars } from "@/domain/technical/candles";
+import { describeScaleBreaks, repairScaleBreaks } from "@/domain/technical/scale-breaks";
 
 /** Años de cierres diarios que se guardan para el gráfico de la ficha (1 mes … 1 año). */
 export const DAILY_YEARS = 2;
@@ -16,6 +17,8 @@ export interface HistoryTarget {
   currency: string;
   /** Símbolo en el proveedor, si no es el ticker (bolsas europeas). */
   symbol?: string;
+  /** Acción, ETF o ETC: en los fondos se corrigen los saltos de escala. */
+  kind?: "stock" | "etf" | "etc";
 }
 
 export type HistorySyncResult =
@@ -52,9 +55,19 @@ export async function syncPriceHistory(
   const { bars: daily, weekly, monthly: monthlyBars, splits, splitsError } = await provider.history(symbol, from);
   if (daily.length === 0) throw new Error(`${provider.label} no tiene histórico de precios de ${target.ticker}`);
   // Velas del proveedor (con fecha de cierre) o agregadas del diario; siempre con fecha de inicio del periodo
-  const monthly = aggregateBars(monthlyBars ?? daily, "1mo");
+  let monthly = aggregateBars(monthlyBars ?? daily, "1mo");
+  let weeklyBars = aggregateBars(weekly ?? daily, "1w");
+  // Un fondo no multiplica ni divide su precio por 2,5 de una vela a otra: es un split mal ajustado
+  let scaleNote: string | null = null;
+  if (target.kind === "etf" || target.kind === "etc") {
+    const m = repairScaleBreaks(monthly, splits ?? []);
+    const w = repairScaleBreaks(weeklyBars, splits ?? []);
+    monthly = m.bars;
+    weeklyBars = w.bars;
+    scaleNote = describeScaleBreaks(m.breaks.length > 0 ? m.breaks : w.breaks);
+  }
   await replacePriceBars(db, target.id, "1mo", monthly, target.currency, provider.id);
-  await replacePriceBars(db, target.id, "1w", aggregateBars(weekly ?? daily, "1w"), target.currency, provider.id);
+  await replacePriceBars(db, target.id, "1w", weeklyBars, target.currency, provider.id);
   // El diario ya ha llegado (Tiingo): se guardan sus 2 últimos años para el gráfico
   // de la ficha. Si el proveedor solo da semanas (Alpha Vantage, Yahoo), no hay diario.
   if (!weekly) {
@@ -63,7 +76,7 @@ export async function syncPriceHistory(
   }
 
   const splitsChecked = splits !== null;
-  const note = splitsChecked ? null : `No se pudo consultar el historial de splits (${splitsError ?? "el proveedor no lo da"}).`;
+  const note = [splitsChecked ? null : `No se pudo consultar el historial de splits (${splitsError ?? "el proveedor no lo da"}).`, scaleNote].filter(Boolean).join(" ") || null;
   if (splits) await replaceSplits(db, target.id, splits, provider.id);
   const firstDate = daily[0]!.date;
   await savePriceHistoryMeta(db, target.id, {

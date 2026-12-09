@@ -141,7 +141,7 @@ export interface CorporateEventRow {
   url: string | null;
 }
 
-/** Sustituye los hechos relevantes guardados de un valor (ver 0012_corporate_events.sql). */
+/** Sustituye los hechos relevantes guardados de un valor (ver 0014_corporate_events.sql). */
 export async function replaceCorporateEvents(
   db: Db,
   securityId: number,
