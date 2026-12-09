@@ -1,8 +1,11 @@
 import type { PriceProvider } from "@/data/prices/provider";
 import type { Db } from "@/db/client";
-import { getPriceHistoryMeta, replacePriceBars, replaceSplits, savePriceHistoryMeta } from "@/db/repo";
+import { getPriceHistoryMeta, replaceDailyBars, replacePriceBars, replaceSplits, savePriceHistoryMeta } from "@/db/repo";
 import { HISTORY_YEARS } from "@/domain/fundamentals/history-filings";
 import { aggregateBars } from "@/domain/technical/candles";
+
+/** Años de cierres diarios que se guardan para el gráfico de la ficha (1 mes … 1 año). */
+export const DAILY_YEARS = 2;
 
 /** El histórico mensual apenas cambia: se vuelve a pedir como mucho una vez cada 30 días. */
 export const HISTORY_MAX_AGE_DAYS = 30;
@@ -29,7 +32,8 @@ export function historyIsFresh(fetchedAt: string | null | undefined, today: Date
 
 /**
  * Descarga ~11 años de cierres diarios, los guarda como velas semanales y
- * mensuales (no hace falta guardar el diario) y el historial de splits.
+ * mensuales (y los 2 últimos años del diario, para el gráfico de la ficha) y
+ * el historial de splits.
  * Si el proveedor no da splits, se sigue adelante y se anota.
  */
 export async function syncPriceHistory(
@@ -51,6 +55,12 @@ export async function syncPriceHistory(
   const monthly = aggregateBars(monthlyBars ?? daily, "1mo");
   await replacePriceBars(db, target.id, "1mo", monthly, target.currency, provider.id);
   await replacePriceBars(db, target.id, "1w", aggregateBars(weekly ?? daily, "1w"), target.currency, provider.id);
+  // El diario ya ha llegado (Tiingo): se guardan sus 2 últimos años para el gráfico
+  // de la ficha. Si el proveedor solo da semanas (Alpha Vantage, Yahoo), no hay diario.
+  if (!weekly) {
+    const since = `${today.getUTCFullYear() - DAILY_YEARS}-${today.toISOString().slice(5, 10)}`;
+    await replaceDailyBars(db, target.id, daily.filter((b) => b.date >= since), target.currency, provider.id);
+  }
 
   const splitsChecked = splits !== null;
   const note = splitsChecked ? null : `No se pudo consultar el historial de splits (${splitsError ?? "el proveedor no lo da"}).`;

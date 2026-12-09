@@ -382,6 +382,27 @@ export async function replacePriceBars(
   }
 }
 
+/**
+ * Sustituye los cierres diarios guardados de un valor (los que llegan con el
+ * histórico; ver 0011_daily_prices.sql).
+ */
+export async function replaceDailyBars(db: Db, securityId: number, bars: BarRow[], currency: string, source: string): Promise<void> {
+  await db.execute("DELETE FROM daily_prices WHERE security_id = ?", [securityId]);
+  const fetchedAt = now();
+  for (let k = 0; k < bars.length; k += BARS_PER_INSERT) {
+    const chunk = bars.slice(k, k + BARS_PER_INSERT);
+    await db.execute(
+      `INSERT INTO daily_prices (security_id, date, open, high, low, close, volume, currency, source, fetched_at)
+       VALUES ${chunk.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ")}`,
+      chunk.flatMap((b) => [securityId, b.date, b.open, b.high, b.low, b.close, b.volume, currency, source, fetchedAt]),
+    );
+  }
+}
+
+export function getDailyBars(db: Db, securityId: number): Promise<BarRow[]> {
+  return db.select<BarRow>("SELECT date, open, high, low, close, volume FROM daily_prices WHERE security_id = ? ORDER BY date", [securityId]);
+}
+
 export function getPriceBars(db: Db, securityId: number, interval: "1d" | "1w" | "1mo"): Promise<BarRow[]> {
   return db.select<BarRow>(
     "SELECT date, open, high, low, close, volume FROM prices WHERE security_id = ? AND interval = ? ORDER BY date",

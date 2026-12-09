@@ -33,6 +33,8 @@ describe("Yahoo Finance (datos FICTICIOS)", () => {
     expect(yahooBars(c).map((b) => [b.date, b.close])).toEqual([["2026-09-01", 39], ["2026-10-24", 41.2]]);
     expect(yahooSplits(c)).toEqual([{ date: "2026-09-15", numerator: 2, denominator: 1 }]);
     expect(yahooQuote(c)).toMatchObject({ price: 41.5, date: "2026-10-24", open: 41, volume: 3000 });
+    // El cierre anterior viene en la misma respuesta
+    expect(yahooQuote(c).previousClose).toMatchObject({ price: 39, date: "2026-09-01" });
   });
 
   it("explica en llano un símbolo que no existe", () => {

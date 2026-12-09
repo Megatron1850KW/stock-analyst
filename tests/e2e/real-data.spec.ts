@@ -87,4 +87,28 @@ test("MU y GOOG con datos reales de la SEC", async ({ page }) => {
     await page.screenshot({ path: `${SCREENSHOTS}/10-real-mu-ia.png` });
   }
   if (SCREENSHOTS) await page.setViewportSize({ width: 1440, height: 3300 }), await page.mouse.move(5, 500), await page.waitForTimeout(400), await page.screenshot({ path: `${SCREENSHOTS}/5-real-mu.png` });
+
+  // Cotización: gráfico por periodos y competidores con lo ya guardado (precios REALES de Tiingo)
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const quote = page.getByRole("region", { name: "Cotización" });
+  await expect(quote.getByRole("group", { name: "Periodo del gráfico" })).toBeVisible();
+  await expect(quote).toContainText("en 6 meses");
+  await quote.getByRole("button", { name: "1 a" }).click();
+  await expect(quote).toContainText("en 1 año");
+  await expect(quote.getByRole("heading", { name: "Comparables" })).toBeVisible();
+  for (const t of ["WDC", "STX", "INTC", "NVDA"]) await expect(quote.getByRole("link", { name: new RegExp(`^${t}`) })).toBeVisible();
+  if (SCREENSHOTS) {
+    await quote.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SCREENSHOTS}/37-cotizacion.png` });
+  }
+  await quote.getByRole("button", { name: "WDC" }).click();
+  await quote.getByRole("button", { name: "NVDA" }).click();
+  await expect(quote).toContainText("líneas en % desde el inicio del periodo");
+  if (SCREENSHOTS) {
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SCREENSHOTS}/38-cotizacion-comparar.png` });
+  }
 });

@@ -11,6 +11,7 @@ import { AiAnalysisSection } from "@/features/ai/AiAnalysisSection";
 import { analysisFilings } from "@/features/ai/equity-analysis";
 import { DocumentsSection } from "@/features/document-requests/DocumentsSection";
 import { formatCurrency } from "@/lib/format";
+import { MarketPanel } from "@/features/market/MarketPanel";
 import { PeerSection } from "@/features/peers/PeerSection";
 import { ExpertDetail } from "./ficha/ExpertDetail";
 import { FinancialDetail } from "./ficha/FinancialDetail";
@@ -140,6 +141,14 @@ export function SecurityDetailPage() {
       <p className="mt-3 text-[11.5px] text-muted">
         Cálculos propios a partir de los informes oficiales; pasa el ratón por una cifra para ver de dónde sale. {DISCLAIMER}
       </p>
+
+      <Section
+        id="cotizacion"
+        title="Cotización"
+        description="Precio de hoy frente al cierre anterior, su evolución por periodos y la de sus competidores. Se dibuja con los precios ya guardados: no gasta consultas de los proveedores."
+      >
+        <MarketPanel securityId={s.id} />
+      </Section>
 
       <div className="mt-10">
         <AiAnalysisSection securityId={s.id} current={a} newest={newestReport} />
