@@ -110,7 +110,13 @@ export function yahooQuote(chart: YahooChart): Quote {
   if (!price || !(price > 0)) throw new Error(`Yahoo Finance no tiene cotización de ${chart.meta.symbol}.`);
   const date = chart.meta.regularMarketTime ? localDate(chart.meta.regularMarketTime, chart.meta.exchangeTimezoneName) : last!.date;
   const sameDay = last?.date === date ? last : null;
-  return { symbol: chart.meta.symbol, price, open: sameDay?.open ?? null, high: sameDay?.high ?? null, low: sameDay?.low ?? null, volume: sameDay?.volume ?? null, date };
+  // La misma respuesta trae los últimos 5 días: el cierre anterior se guarda también
+  // (para la variación de hoy en la ficha), sin ninguna consulta más
+  const prev = bars.filter((b) => b.date < date).at(-1);
+  const previousClose: Quote | undefined = prev
+    ? { symbol: chart.meta.symbol, price: prev.close, open: prev.open, high: prev.high, low: prev.low, volume: prev.volume, date: prev.date }
+    : undefined;
+  return { symbol: chart.meta.symbol, price, open: sameDay?.open ?? null, high: sameDay?.high ?? null, low: sameDay?.low ?? null, volume: sameDay?.volume ?? null, date, ...(previousClose && { previousClose }) };
 }
 
 const monthIndex = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));

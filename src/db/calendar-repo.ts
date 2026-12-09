@@ -132,3 +132,41 @@ export async function setAppState(db: Db, key: string, value: string): Promise<v
     [key, value, new Date().toISOString()],
   );
 }
+
+export interface CorporateEventRow {
+  accession_no: string;
+  form: string;
+  filed_at: string;
+  items: string;
+  url: string | null;
+}
+
+/** Sustituye los hechos relevantes guardados de un valor (ver 0012_corporate_events.sql). */
+export async function replaceCorporateEvents(
+  db: Db,
+  securityId: number,
+  events: { accession: string; form: string; filedAt: string; items: string[]; url: string | null }[],
+): Promise<void> {
+  await db.execute("DELETE FROM corporate_events WHERE security_id = ?", [securityId]);
+  const at = new Date().toISOString();
+  for (const e of events) {
+    await db.execute(
+      `INSERT OR REPLACE INTO corporate_events (security_id, accession_no, form, filed_at, items, url, source, fetched_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'sec-edgar', ?)`,
+      [securityId, e.accession, e.form, e.filedAt, e.items.join(","), e.url, at],
+    );
+  }
+}
+
+export function listCorporateEvents(db: Db, securityId: number): Promise<CorporateEventRow[]> {
+  return db.select("SELECT accession_no, form, filed_at, items, url FROM corporate_events WHERE security_id = ? ORDER BY filed_at DESC", [securityId]);
+}
+
+/** Próxima fecha de resultados (estimada o confirmada) de un valor. */
+export async function nextEarnings(db: Db, securityId: number, today: string): Promise<{ expected_date: string; fiscal_period: string | null; source: string; confirmed: number } | null> {
+  const rows = await db.select<{ expected_date: string; fiscal_period: string | null; source: string; confirmed: number }>(
+    "SELECT expected_date, fiscal_period, source, confirmed FROM earnings_calendar WHERE security_id = ? AND expected_date >= ? ORDER BY expected_date LIMIT 1",
+    [securityId, today],
+  );
+  return rows[0] ?? null;
+}

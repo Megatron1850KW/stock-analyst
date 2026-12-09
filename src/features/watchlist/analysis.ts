@@ -8,6 +8,7 @@ import {
   fundamentals,
   yearlyFundamentals,
   type Fundamentals,
+  type Input,
   type Metric,
   type YearFundamentals,
 } from "@/domain/fundamentals/metrics";
@@ -46,6 +47,8 @@ export interface GrowthHeadline {
 
 export interface Analysis {
   current: Fundamentals;
+  /** Dividendos pagados en los últimos doce meses (o el último ejercicio), si aparecen en los informes. */
+  dividendsPaid?: Input | null;
   /** Ejercicios del más antiguo al más reciente (hasta 11). */
   years: YearFundamentals[];
   price: PriceInput | null;
@@ -101,7 +104,8 @@ export function buildAnalysis(input: {
   const sec = input.filings.filter((f) => f.role !== "upload" || withFacts.has(f.id));
   const core = sec.filter((f) => f.role === "core" || f.role === "upload");
   const years = yearlyFundamentals(sec, input.facts);
-  const ttm = fundamentals(currentGetter(core, input.facts));
+  const getCurrent = currentGetter(core, input.facts);
+  const ttm = fundamentals(getCurrent);
   // Sin acciones en los doce meses (p. ej. un semestral sin BPA), las del último anual
   const lastShares = [...years].reverse().find((y) => y.shares)?.shares ?? null;
   const current =
@@ -177,6 +181,7 @@ export function buildAnalysis(input: {
   const debt = debtLevel(current.debtYears, current.netDebt, current.freeCashFlow);
   return {
     current,
+    dividendsPaid: getCurrent("dividends_paid"),
     years,
     price,
     multiples,

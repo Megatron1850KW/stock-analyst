@@ -78,6 +78,18 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../../src/db/migrations/0010_fund_sectors.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 11,
+            description: "cierres diarios",
+            sql: include_str!("../../src/db/migrations/0011_daily_prices.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 12,
+            description: "hechos relevantes",
+            sql: include_str!("../../src/db/migrations/0012_corporate_events.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

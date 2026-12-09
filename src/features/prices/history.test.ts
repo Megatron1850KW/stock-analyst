@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import { getPriceBars, getPriceHistoryMeta, getSplits } from "@/db/repo";
+import { getDailyBars, getPriceBars, getPriceHistoryMeta, getSplits } from "@/db/repo";
 import { importUsTicker } from "@/features/watchlist/import-us";
 import { fakePrices } from "../../../tests/helpers/fake-prices";
 import { fakeSec } from "../../../tests/helpers/fake-sec";
@@ -28,6 +28,25 @@ describe("histórico de precios (datos ficticios)", () => {
     expect(monthly).toHaveLength(11 * 12 + 10);
     expect((await getPriceBars(db, target.id, "1w")).length).toBeGreaterThan(560);
     expect(await getSplits(db, target.id)).toEqual([{ date: "2020-08-31", numerator: 4, denominator: 1 }]);
+  });
+
+  it("guarda los 2 últimos años del diario que ya llega (sin pedir nada más); sin diario, nada", async () => {
+    const { db, target } = await setup();
+    const calls: string[] = [];
+    await syncPriceHistory(db, fakePrices({ calls }), target, { today });
+    expect(calls).toHaveLength(1);
+    const daily = await getDailyBars(db, target.id);
+    expect(daily[0]!.date >= "2024-10-24").toBe(true);
+    expect(daily[0]!.date <= "2024-10-28").toBe(true);
+    expect(daily.at(-1)!.date).toBe("2026-10-23");
+    // Proveedor que solo da semanas (Alpha Vantage, Yahoo): no hay diario que guardar
+    const weeklyOnly = { ...fakePrices(), history: async (s: string, from: string) => {
+      const h = await fakePrices().history(s, from);
+      return { ...h, weekly: h.bars };
+    } };
+    const other = await setup();
+    await syncPriceHistory(other.db, weeklyOnly, other.target, { today });
+    expect(await getDailyBars(other.db, other.target.id)).toEqual([]);
   });
 
   it("no vuelve a pedirlo hasta que pasan 30 días", async () => {
