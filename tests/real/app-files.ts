@@ -8,6 +8,7 @@ import type { Db } from "@/db/client";
 export function openAppDb(dbPath: string): Db & { close: () => void } {
   const raw = new DatabaseSync(dbPath);
   raw.exec("PRAGMA foreign_keys = ON");
+  raw.exec("PRAGMA busy_timeout = 10000");
   return {
     execute: async (sql, params = []) => {
       const r = raw.prepare(sql).run(...(params as SQLInputValue[]));
@@ -25,9 +26,12 @@ function safeName(original: string, ext: string): string {
   return `${clean || "informe"}.${ext}`;
 }
 
-export async function securityByIsin(db: Db, isin: string): Promise<{ id: number; name: string }> {
-  const [security] = await db.select<{ id: number; name: string }>("SELECT id, name FROM securities WHERE isin = ?", [isin]);
-  if (!security) throw new Error(`No hay ningún valor con ISIN ${isin} en la app.`);
+/** Por ISIN o, en las de EE. UU. (que se guardan sin él), por ticker. */
+export async function securityByIsin(db: Db, code: string): Promise<{ id: number; name: string }> {
+  const found = await db.select<{ id: number; name: string }>("SELECT id, name FROM securities WHERE isin = ? OR ticker = ?", [code, code]);
+  if (found.length > 1) throw new Error(`Hay varios valores con el código ${code} en la app.`);
+  const [security] = found;
+  if (!security) throw new Error(`No hay ningún valor con ISIN o ticker ${code} en la app.`);
   return security;
 }
 

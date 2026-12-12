@@ -198,3 +198,33 @@ describe("inversiones a corto en NIIF sin etiqueta estándar (cifras reales del 
     expect(r.gaps).toContainEqual({ accession: ACC, concept: "short_term_investments" });
   });
 });
+
+describe("etiquetas de respaldo de Robinhood (cifras ficticias)", () => {
+  const accn = "0009999999-26-000099";
+  const filing = { accession: accn, form: "10-Q", periodType: "interim" as const, reportDate: "2026-06-30", filingDate: "2026-07-30", primaryDocument: "x.htm" };
+  const entry = (val: number, start?: string) => ({ ...(start ? { start } : {}), end: "2026-06-30", val, accn, form: "10-Q", filed: "2026-07-30" });
+  const build = (tags: Record<string, ReturnType<typeof entry>>) =>
+    companyFactsSchema.parse({ cik: 1, entityName: "Ficticia", facts: { "us-gaap": Object.fromEntries(Object.entries(tags).map(([t, e]) => [t, { units: { USD: [e] } }])) } });
+  const tags = {
+    PaymentsToAcquireOtherProductiveAssets: entry(21, "2026-01-01"),
+    InterestExpenseBorrowings: entry(18, "2026-01-01"),
+    ConvertibleDebtNoncurrent: entry(2170),
+    ConvertibleDebtCurrent: entry(300),
+    DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLossCurrent: entry(7),
+  };
+
+  it("las usa cuando no hay otra etiqueta", () => {
+    const facts = normalizeCompanyFacts(build(tags), [filing]).facts;
+    expect(Object.fromEntries(facts.map((f) => [f.concept, f.value]))).toEqual({ capex: 21, interest_expense: 18, debt_noncurrent: 2170, debt_current: 300, short_term_investments: 7 });
+  });
+
+  it("prefiere las etiquetas habituales si están", () => {
+    const facts = normalizeCompanyFacts(
+      build({ ...tags, PaymentsToAcquirePropertyPlantAndEquipment: entry(50, "2026-01-01"), LongTermDebtNoncurrent: entry(2660), LongTermDebtCurrent: entry(400) }),
+      [filing],
+    ).facts;
+    expect(facts.find((f) => f.concept === "capex")?.value).toBe(50);
+    expect(facts.find((f) => f.concept === "debt_noncurrent")?.value).toBe(2660);
+    expect(facts.find((f) => f.concept === "debt_current")?.value).toBe(400);
+  });
+});

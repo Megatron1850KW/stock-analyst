@@ -45,6 +45,14 @@
  *   la suya el capex y las ventas sin impuestos especiales (ESEF 2022-2025). Su deuda NO se mapea: en un
  *   banco los valores emitidos y los depósitos son su materia prima, y medirlos
  *   contra la caja generada como en una industrial daría una alarma falsa.
+ * - Robinhood (bróker), siempre como última opción: compras de inmovilizado en
+ *   PaymentsToAcquireOtherProductiveAssets (31 M en ene.-sep. 2026, la línea
+ *   «Purchases of property, software, and equipment»; el software propio que
+ *   capitaliza, PaymentsToDevelopSoftware, es otra línea y no se suma),
+ *   intereses de su deuda en InterestExpenseBorrowings, convertibles en
+ *   ConvertibleDebtNoncurrent (10-Q de jun. 2026) e inversiones a vencimiento a corto.
+ *   La parte corriente de los convertibles (ConvertibleDebtCurrent) va en
+ *   debt_current para que la deuda total no quede corta (Cloudflare, NET, 2025-26).
  * - Las cifras de flujo de caja de un 10-Q son acumuladas del año (YTD); se
  *   guardan con sus fechas de inicio y fin para no confundirlas con trimestres.
  */
@@ -128,7 +136,7 @@ export const CONCEPTS: ConceptDef[] = [
     ],
   },
   { id: "income_tax", label: "Impuesto sobre beneficios", kind: "money", period: "duration", tags: [g("IncomeTaxExpenseBenefit"), i("IncomeTaxExpenseContinuingOperations")] },
-  { id: "interest_expense", label: "Gastos financieros", kind: "money", period: "duration", tags: [g("InterestExpense"), g("InterestExpenseNonoperating"), g("InterestExpenseDebt"), i("FinanceCosts")] },
+  { id: "interest_expense", label: "Gastos financieros", kind: "money", period: "duration", tags: [g("InterestExpense"), g("InterestExpenseNonoperating"), g("InterestExpenseDebt"), g("InterestExpenseBorrowings"), i("FinanceCosts")] },
   {
     id: "net_income",
     label: "Beneficio neto",
@@ -160,7 +168,7 @@ export const CONCEPTS: ConceptDef[] = [
     label: "Inversión en activos (capex)",
     kind: "money",
     period: "duration",
-    tags: [g("PaymentsToAcquirePropertyPlantAndEquipment"), g("PaymentsToAcquireProductiveAssets"), i("PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"), i("PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets"),
+    tags: [g("PaymentsToAcquirePropertyPlantAndEquipment"), g("PaymentsToAcquireProductiveAssets"), g("PaymentsToAcquireOtherProductiveAssets"), i("PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"), i("PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets"),
       // TotalEnergies (tot:): «Intangible assets and property, plant and equipment additions», sin etiqueta NIIF estándar
       x("PurchaseOfPropertyPlantAndEquipmentAndIntangibleAssets")],
   },
@@ -181,7 +189,8 @@ export const CONCEPTS: ConceptDef[] = [
     label: "Inversiones a corto plazo",
     kind: "money",
     period: "instant",
-    tags: [g("ShortTermInvestments"), g("MarketableSecuritiesCurrent"), g("AvailableForSaleSecuritiesDebtSecuritiesCurrent"), i("CurrentInvestments")],
+    tags: [g("ShortTermInvestments"), g("MarketableSecuritiesCurrent"), g("AvailableForSaleSecuritiesDebtSecuritiesCurrent"),
+      g("DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLossCurrent"), i("CurrentInvestments")],
   },
   {
     id: "debt_total",
@@ -201,7 +210,7 @@ export const CONCEPTS: ConceptDef[] = [
     label: "Deuda a largo plazo (no corriente)",
     kind: "money",
     period: "instant",
-    tags: [g("LongTermDebtNoncurrent"), g("LongTermDebtAndCapitalLeaseObligations"), i("NoncurrentPortionOfNoncurrentBorrowings"), i("NoncurrentBorrowings"), i("LongtermBorrowings")],
+    tags: [g("LongTermDebtNoncurrent"), g("LongTermDebtAndCapitalLeaseObligations"), g("ConvertibleDebtNoncurrent"), i("NoncurrentPortionOfNoncurrentBorrowings"), i("NoncurrentBorrowings"), i("LongtermBorrowings")],
   },
   {
     id: "debt_current",
@@ -212,6 +221,7 @@ export const CONCEPTS: ConceptDef[] = [
       g("LongTermDebtCurrent"),
       g("DebtCurrent"),
       g("LongTermDebtAndCapitalLeaseObligationsCurrent"),
+      g("ConvertibleDebtCurrent"),
       i("CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings"),
       i("CurrentPortionOfNoncurrentBorrowings"),
       i("CurrentPortionOfLongtermBorrowings"),
