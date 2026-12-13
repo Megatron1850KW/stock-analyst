@@ -24,7 +24,7 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &check, &PredefinedMenuItem::separator(app)?, &quit])?;
 
-    let mut tray = TrayIconBuilder::with_id("main")
+    let tray = TrayIconBuilder::with_id("main")
         .tooltip("Stock Analisis")
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -41,9 +41,10 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
                 show_main(tray.app_handle());
             }
         });
-    if let Some(icon) = app.default_window_icon() {
-        tray = tray.icon(icon.clone());
-    }
+    // Icono «plantilla» monocromo (lupa con barras y estrella): macOS lo pinta
+    // en blanco o negro según la barra, como los iconos del sistema. El icono
+    // del Dock no cambia. Fuente vectorial en icons/tray-template.svg.
+    let tray = tray.icon(tauri::include_image!("icons/tray-template.png")).icon_as_template(true);
     tray.build(app)?;
     Ok(())
 }
