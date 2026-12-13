@@ -15,6 +15,7 @@ import {
 import { lastQuarterGrowth, latestReports, type Sourced } from "@/domain/fundamentals/statements";
 import { debtLevel, type DebtLevel } from "@/domain/scoring/debt-level";
 import { valuationScore, type ValuationScore } from "@/domain/scoring/valuation-score";
+import { VALUATION_CONFIG, valuationConfigFor } from "@/domain/scoring/config";
 import { qualityScore, type QualityScore } from "@/domain/scoring/quality-score";
 import { currencySymbol } from "./ficha/format";
 import {
@@ -155,7 +156,14 @@ export function buildAnalysis(input: {
   const inReporting = price ? pricesInReportingCurrency(price, monthly, reportingUnit, fx) : null;
   const multiples = inReporting ? currentMultiples(current, inReporting.price, input.splits, input.security.reporting_currency, adr) : null;
   const history = historicalMultiples(years, inReporting?.monthly ?? monthly, input.splits, adr);
-  const valuation = multiples && inReporting ? valuationScore(multiples, history, inReporting.monthly) : null;
+  const valuationCfg = valuationConfigFor(input.security.ticker);
+  const valuation = multiples && inReporting ? valuationScore(multiples, history, inReporting.monthly, valuationCfg) : null;
+  const minPoints = valuationCfg.windows.fiveYears.minPoints;
+  if (valuation?.verdict && minPoints < VALUATION_CONFIG.windows.fiveYears.minPoints) {
+    warnings.push(
+      `Excepción decidida por ti: para comparar con su historia se aceptan ${minPoints} meses en vez de ${VALUATION_CONFIG.windows.fiveYears.minPoints}. Con tan poca historia, el veredicto «¿Cara o barata?» es menos fiable.`,
+    );
+  }
 
   const { annual, interim } = latestReports(core);
   // Trimestre suelto si lo hay; si no (semestral europeo), lo que va de ejercicio frente al año anterior

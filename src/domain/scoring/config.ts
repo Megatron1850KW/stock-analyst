@@ -13,6 +13,12 @@ export const VALUATION_CONFIG = {
     fiveYears: { months: 60, minPoints: 24 },
     tenYears: { months: 120, minPoints: 60 },
   },
+  /**
+   * Excepciones por ticker al mínimo de meses de la ventana de 5 años, decididas
+   * una a una por el usuario. HOOD (13-12-2026): 23 meses en vez de 24, porque
+   * perdió dinero de 2021 a 2023 y en diciembre de 2026 le faltaba un mes.
+   */
+  fiveYearMinPointsByTicker: { HOOD: 23 } as Readonly<Record<string, number>>,
   /** Múltiplos que se comparan con su historia. */
   multiples: ["pe", "pfcf", "evEbit"] as const,
   /** Peso de cada parte en la puntuación 0–100. */
@@ -229,3 +235,10 @@ export const NEXT_BUY_CONFIG = {
   /** Crecimiento anual (ventas; en fondos, precio): −5 % = 0 puntos, +15 % = 100 (como la nota de calidad). */
   growth: { bad: -0.05, good: 0.15 },
 };
+
+/** Configuración de valoración de un ticker, con su excepción de meses mínimos si la tiene. */
+export function valuationConfigFor(ticker: string, cfg = VALUATION_CONFIG): typeof VALUATION_CONFIG {
+  const min = cfg.fiveYearMinPointsByTicker[ticker.toUpperCase()];
+  if (min === undefined) return cfg;
+  return { ...cfg, windows: { ...cfg.windows, fiveYears: { ...cfg.windows.fiveYears, minPoints: min } } };
+}
