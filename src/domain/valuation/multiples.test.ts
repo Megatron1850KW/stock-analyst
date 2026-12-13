@@ -4,6 +4,7 @@ import { currentGetter, fundamentals, yearlyFundamentals } from "@/domain/fundam
 import type { FactInfo, FilingInfo } from "@/domain/fundamentals/statements";
 import { debtLevel } from "@/domain/scoring/debt-level";
 import { valuationScore, verdictFor } from "@/domain/scoring/valuation-score";
+import { VALUATION_CONFIG, valuationConfigFor } from "@/domain/scoring/config";
 import { adrRatio } from "./adr";
 import { currentMultiples, historicalMultiples, median, splitFactorAfter, type PricePoint } from "./multiples";
 
@@ -76,6 +77,18 @@ describe("múltiplos frente a su propia historia (datos ficticios)", () => {
     const s = valuationScore(currentMultiples(f, price, splits, "USD"), historicalMultiples(years, monthly.slice(-12), splits), monthly.slice(-12));
     expect(s.verdict).toBeNull();
     expect(s.note).toMatch(/al menos 2 años/);
+  });
+
+  it("con 23 meses solo hay veredicto en los tickers con excepción (HOOD)", () => {
+    const f = fundamentals(currentGetter(filings, facts));
+    const price = { value: 100, date: "2026-10-23", currency: "USD", source: "test", fetchedAt: "" };
+    const cur = currentMultiples(f, price, splits, "USD");
+    const short = monthly.filter((p) => p.date <= "2026-10-23").slice(-23);
+    const hist = historicalMultiples(years, short, splits);
+    expect(valuationScore(cur, hist, short).verdict).toBeNull();
+    expect(valuationScore(cur, hist, short, valuationConfigFor("HOOD")).verdict).toBe("Justa");
+    expect(valuationConfigFor("hood").windows.fiveYears.minPoints).toBe(23);
+    expect(valuationConfigFor("MU")).toBe(VALUATION_CONFIG);
   });
 
   it("un ADR equivale a varias acciones: la capitalización se cuenta en ADR", () => {
